@@ -260,3 +260,21 @@ input:focus,textarea:focus{outline:0;background:#fffbe0}textarea{resize:vertical
  .act-detail span{display:none}
  .act-detail{width:34px;padding:0}
 }
+
+/* Kotak Saran di samping ikon profil/admin & halaman /saran */
+.top-actions{display:flex;align-items:center;gap:8px;flex:none}
+.saran-ico{width:40px;height:40px;border-radius:50%;background:var(--yel);color:var(--ink);border:var(--b);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;flex:none;text-decoration:none;transition:transform .12s,box-shadow .12s,background .12s}
+.saran-ico:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
+.saran-ico:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.saran-ico.on{background:var(--pink);color:#fff}
+
+.saran-card{max-width:620px;margin:0 auto}
+.saran-badge-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.saran-mode-pill{display:inline-block;background:var(--yel);border:var(--b);box-shadow:3px 3px 0 var(--ink);border-radius:99px;padding:4px 12px;font-size:.76rem;font-weight:800}
+.saran-dest{font-size:.82rem;font-weight:700;color:var(--mute)}
+.saran-select{width:100%;padding:11px 14px;border:var(--b);border-radius:12px;font:600 1rem 'DM Sans';background:#fff;color:var(--ink);cursor:pointer}
+.saran-select:focus{outline:0;background:#fffbe0}
+.saran-summary{margin-top:16px;padding:12px 14px;background:var(--bg);border:var(--b);border-radius:14px;font-size:.86rem;font-weight:600;color:var(--ink)}
+.saran-summary span{color:var(--blue);font-weight:800}
+.saran-err{color:#c0392b;font-weight:700;margin-top:10px;min-height:1.2em;font-size:.9rem}
+.saran-submit{width:100%;margin-top:12px}

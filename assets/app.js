@@ -7,8 +7,7 @@ const pic=(o,n)=>o.foto?`<img src="${url(o)}" alt="${esc(n)}" loading="lazy"${ps
 async function getData(){const r=await fetch('/api/data');const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Gagal memuat data');return j}
 
 // Playlist musik (taruh file audio di /assets/music/ atau pakai URL audio langsung)
-
- const PLAYLIST=[
+const PLAYLIST=[
  {title:'Malu Malu',artist:'Dia,Indahkus,Dewangga ',src:'/assets/music/lagu1.mp3'},
  {title:'Bukan Superstar',artist:'Project Pop',src:'/assets/music/lagu2.mp3'}
 ];
@@ -210,6 +209,9 @@ function initMusicPlayer(){
  });
 }
 
+
+const SARAN_SVG=`<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="8" x2="12" y2="13"/><circle cx="12" cy="15.5" r="0.9" fill="currentColor" stroke="none"/></svg>`;
+
 const ADMIN_SVG=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`;
 function chrome(active,name){
  const navItems=[
@@ -217,7 +219,7 @@ function chrome(active,name){
   {k:'anggota',href:'/anggota',label:'Anggota',ic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
   {k:'kenangan',href:'/kenangan',label:'Kenangan',ic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>'}
  ];
- $('#nav').innerHTML=`<header class="top-bar"><div class="wrap"><a class="brand" href="/">${esc(name)}</a><a class="admin-ico" href="/admin" aria-label="Halaman Admin" title="Halaman Admin">${ADMIN_SVG}</a></div></header><nav class="bottom-nav" aria-label="Navigasi utama"><div class="bottom-nav-inner">${navItems.map(l=>`<a href="${l.href}" class="${l.k===active?'on':''}">${l.ic}<span>${l.label}</span></a>`).join('')}</div></nav>`;
+ $('#nav').innerHTML=`<header class="top-bar"><div class="wrap"><a class="brand" href="/">${esc(name)}</a><div class="top-actions"><a class="saran-ico ${active==='saran'?'on':''}" href="/saran" aria-label="Kotak Saran" title="Kotak Saran">${SARAN_SVG}</a><a class="admin-ico" href="/admin" aria-label="Halaman Admin" title="Halaman Admin">${ADMIN_SVG}</a></div></div></header><nav class="bottom-nav" aria-label="Navigasi utama"><div class="bottom-nav-inner">${navItems.map(l=>`<a href="${l.href}" class="${l.k===active?'on':''}">${l.ic}<span>${l.label}</span></a>`).join('')}</div></nav>`;
  $('#ft').innerHTML=`<footer><div class="wrap"><div class="ft-copy"><span>© ${new Date().getFullYear()} ${esc(name)} 💜</span></div><div id="mp-box"></div></div></footer>`;
  initMusicPlayer();
  if(!$('#bar')){const b=document.createElement('div');b.id='bar';document.body.prepend(b);addEventListener('scroll',()=>{const h=document.documentElement;b.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight||1)*100)+'%'},{passive:true})}
