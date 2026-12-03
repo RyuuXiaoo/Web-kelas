@@ -8,9 +8,8 @@ async function getData(){const r=await fetch('/api/data');const j=await r.json()
 
 // Playlist musik (taruh file audio di /assets/music/ atau pakai URL audio langsung)
 const PLAYLIST=[
- {title:'Kenangan Kita Bersama',artist:'Aksarunica',src:'/assets/music/lagu1.mp3'},
- {title:'Satu Kelas Sejuta Cerita',artist:'Aksarunica',src:'/assets/music/lagu2.mp3'},
- {title:'Sampai Jumpa Lagi',artist:'Aksarunica',src:'/assets/music/lagu3.mp3'}
+ {title:'Malu Malu',artist:'Dia,Indahkus,Dewangga ',src:'/assets/music/lagu1.mp3'},
+ {title:'Bukan Superstar',artist:'Project Pop',src:'/assets/music/lagu2.mp3'}
 ];
 
 const fmtTime=s=>{if(!isFinite(s)||s<0)return'0:00';const m=Math.floor(s/60),sec=Math.floor(s%60);return m+':'+(sec<10?'0':'')+sec};
