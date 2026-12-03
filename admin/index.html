@@ -2,8 +2,49 @@
 <div class="login" id="lg"><div class="box"><h1>Masuk admin 🔐</h1><p style="color:var(--mute);font-weight:500">Khusus pengelola website kelas.</p>
 <label for="u">Username</label><input type="text" id="u" autocomplete="username" autocapitalize="none"><label for="p">Password</label><input type="password" id="p" autocomplete="current-password">
 <div class="err" id="er"></div><button class="btn" id="go" style="width:100%">Masuk</button><p style="margin-top:16px;text-align:center"><a href="/">← Kembali ke website</a></p></div></div>
-<div class="admin" id="ad" hidden><div class="top"><h1>Dashboard admin</h1><div style="display:flex;gap:10px"><a class="btn white sm" href="/" target="_blank">Lihat website</a><button class="btn dark sm" id="out">Keluar</button></div></div>
-<div class="tabs" id="tabs"></div><div class="panel" id="pn">Memuat…</div></div><div class="toast" id="t"></div>
+
+<div class="admin" id="ad" hidden>
+  <header class="adm-nav">
+    <div class="adm-nav-left">
+      <button type="button" class="adm-burger" id="burger" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="admDrawer">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="adm-brand-wrap">
+        <span class="adm-kicker">PANEL ADMIN</span>
+        <h1 id="admPageTitle">Info kelas</h1>
+      </div>
+    </div>
+    <div class="adm-nav-right">
+      <a class="btn white sm" href="/" target="_blank" rel="noopener noreferrer">Lihat website</a>
+      <button type="button" class="btn dark sm" id="out">Keluar</button>
+    </div>
+  </header>
+
+  <div class="adm-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="adm-drawer" id="admDrawer" aria-label="Menu bagian admin">
+    <div class="adm-drawer-head">
+      <b>Menu Admin</b>
+      <button type="button" class="adm-drawer-close" id="drawerClose" aria-label="Tutup menu">✕</button>
+    </div>
+    <nav class="adm-menu" id="tabs"></nav>
+  </aside>
+
+  <div class="panel adm-panel" id="pn">Memuat…</div>
+</div>
+
+<div class="toast" id="t"></div>
+
+<!-- Modal Detail Gambar & Info -->
+<div id="dt" class="adm-modal" role="dialog" aria-modal="true" aria-label="Detail data">
+  <div class="adm-mcard" id="dtCard"></div>
+</div>
+
+<!-- Modal Edit (Pensil) -->
+<div id="ed" class="adm-modal" role="dialog" aria-modal="true" aria-label="Edit data">
+  <div class="adm-mcard" id="edCard"></div>
+</div>
+
+<!-- Modal Atur Posisi & Zoom Foto -->
 <div id="pe" role="dialog" aria-modal="true" aria-label="Atur posisi foto">
   <div class="pecard">
     <h3>Atur posisi foto</h3>
@@ -16,6 +57,7 @@
     </div>
   </div>
 </div>
+
 <script src="/assets/app.js"></script><script>
 let tok=sessionStorage.tok||'',tab='info',D;
 const toast=m=>{t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
@@ -23,22 +65,50 @@ async function api(b){const r=await fetch('/api/admin',{method:'POST',headers:{'
 function logout(){delete sessionStorage.tok;location.reload()}
 async function login(){go.disabled=true;er.textContent='';try{tok=(await api({action:'login',user:u.value.trim(),pass:p.value})).token;sessionStorage.tok=tok;start()}catch(e){er.textContent=e.message}go.disabled=false}
 go.onclick=login;[u,p].forEach(e=>e.onkeydown=v=>v.key==='Enter'&&login());out.onclick=logout;
-const TABS={info:'Info kelas',bph:'BPH',anggota:'Anggota',kenangan:'Foto kenangan'},R={ketua:'Ketua',bendahara:'Bendahara',sekretaris:'Sekretaris'};
-function start(){lg.hidden=true;ad.hidden=false;tabs.innerHTML=Object.keys(TABS).map(k=>`<button data-t="${k}" class="${k===tab?'on':''}">${TABS[k]}</button>`).join('');tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;start()});load()}
+
+const TABS={info:'Info kelas',bph:'BPH',anggota:'Anggota',kenangan:'Kenangan'};
+const TAB_ICONS={
+  info:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></svg>',
+  bph:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.8 5.7L21 9.6l-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>',
+  anggota:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  kenangan:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>'
+};
+const ICO_EYE='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICO_PENCIL='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+const ICO_TRASH='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+const R={ketua:'Ketua',bendahara:'Bendahara',sekretaris:'Sekretaris'};
+
+function setDrawer(open){
+  admDrawer.classList.toggle('open',open);
+  drawerBackdrop.hidden=!open;
+  burger.setAttribute('aria-expanded',open?'true':'false');
+}
+burger.onclick=()=>setDrawer(!admDrawer.classList.contains('open'));
+drawerClose.onclick=()=>setDrawer(false);
+drawerBackdrop.onclick=()=>setDrawer(false);
+addEventListener('keydown',e=>{if(e.key==='Escape'){setDrawer(false);dt.classList.remove('on');ed.classList.remove('on');pe.classList.remove('on');activeEdit=null}});
+
+function renderMenu(){
+  admPageTitle.textContent=TABS[tab]||'Dashboard admin';
+  tabs.innerHTML=Object.keys(TABS).map(k=>`<button type="button" data-t="${k}" class="adm-menu-btn ${k===tab?'on':''}">${TAB_ICONS[k]||''}<span>${TABS[k]}</span></button>`).join('');
+  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;setDrawer(false);renderMenu();draw()});
+}
+
+function start(){lg.hidden=true;ad.hidden=false;renderMenu();load()}
 async function load(){try{D=await getData();draw()}catch(e){pn.innerHTML='<div class="note err">'+esc(e.message)+'</div>'}}
-async function run(btn,body,msg){btn.disabled=true;try{await api(body);toast(msg);await load()}catch(e){toast(e.message);btn.disabled=false}}
+async function run(btn,body,msg){if(btn)btn.disabled=true;try{await api(body);toast(msg);await load();return true}catch(e){toast(e.message);if(btn)btn.disabled=false;return false}}
 const file=async el=>el&&el.files[0]?await resize(el.files[0],+el.dataset.max||900):undefined;
 const fileUI=(id,max,accept='image/*',multiple=false)=>`<div class="file-box"><label class="file-btn" for="fi_${id}">📁 Pilih File</label><input class="file-inp" type="file" id="fi_${id}" data-f="${id}" data-max="${max}" accept="${accept}"${multiple?' multiple':''}><span class="file-name" id="fn_${id}">Belum ada file</span></div>`;
-const bindFileNames=()=>pn.querySelectorAll('input[type="file"]').forEach(inp=>{const id=inp.dataset.f;const sp=pn.querySelector(`#fn_${id}`);if(!sp)return;inp.addEventListener('change',()=>{const fs=[...inp.files];sp.textContent=fs.length?(fs.length>1?fs.length+' file dipilih':fs[0].name):'Belum ada file'})});
-const q=(a,id)=>pn.querySelector(`[data-${a}="${id}"]`);
+const bindFileNames=(root=pn)=>root.querySelectorAll('input[type="file"]').forEach(inp=>{const id=inp.dataset.f;const sp=root.querySelector(`#fn_${id}`);if(!sp)return;inp.addEventListener('change',()=>{const fs=[...inp.files];sp.textContent=fs.length?(fs.length>1?fs.length+' file dipilih':fs[0].name):'Belum ada file'})});
+const q=(a,id,root=pn)=>root.querySelector(`[data-${a}="${id}"]`);
 const n0=(v,d)=>v===undefined||v===''||isNaN(+v)?d:+v,cl=v=>Math.max(0,Math.min(100,v));
-const ap=(i,s)=>{i.style.objectPosition=s.x+'% '+s.y+'%';i.style.transformOrigin=s.x+'% '+s.y+'%';i.style.transform='scale('+s.z+')'};
+const ap=(i,s)=>{if(!i)return;i.style.objectPosition=s.x+'% '+s.y+'%';i.style.transformOrigin=s.x+'% '+s.y+'%';i.style.transform='scale('+s.z+')'};
 const posUI=(id,o,n)=>`<div class="aph" data-p="${id}" data-px="${o.x??50}" data-py="${o.y??50}" data-pz="${o.z||1}">${pic(o,n)}</div><div class="hint">Klik foto untuk atur posisi & zoom</div>`;
-const pp=id=>{const el=q('p',id);const s=(el&&el._s)||{x:50,y:50,z:1};return{x:+s.x.toFixed(1),y:+s.y.toFixed(1),z:+s.z.toFixed(2)}};
+const pp=(id,root=pn)=>{const el=q('p',id,root);const s=(el&&el._s)||{x:50,y:50,z:1};return{x:+s.x.toFixed(1),y:+s.y.toFixed(1),z:+s.z.toFixed(2)}};
 
 let activeEdit=null;
-function openPosEditor(id){
-  const box=q('p',id);if(!box)return;
+function openPosEditor(id,root=pn){
+  const box=q('p',id,root);if(!box)return;
   const img=box.querySelector('img');if(!img||!img.src)return toast('Pilih atau tampilkan foto dulu');
   const s=box._s||(box._s={x:n0(box.dataset.px,50),y:n0(box.dataset.py,50),z:n0(box.dataset.pz,1)});
   activeEdit={id,box,s,temp:{...s}};
@@ -77,15 +147,15 @@ pedone.onclick=()=>{
   if(cardImg)ap(cardImg,activeEdit.s);
   pe.classList.remove('on');
   activeEdit=null;
-  toast('Posisi foto diperbarui (klik Simpan)');
+  toast('Posisi foto diperbarui');
 };
 pe.onclick=e=>{if(e.target===pe){pe.classList.remove('on');activeEdit=null}};
 
-function ped(id,fi){
-  const box=q('p',id);if(!box)return;fi=fi||q('f',id);
+function ped(id,fi,root=pn){
+  const box=q('p',id,root);if(!box)return;fi=fi||q('f',id,root);
   const s=box._s={x:n0(box.dataset.px,50),y:n0(box.dataset.py,50),z:n0(box.dataset.pz,1)};
   const cardImg=box.querySelector('img');if(cardImg)ap(cardImg,s);
-  box.onclick=()=>openPosEditor(id);
+  box.onclick=()=>openPosEditor(id,root);
   if(fi)fi.addEventListener('change',()=>{
     const f=fi.files[0];if(!f)return;
     s.x=s.y=50;s.z=1;
@@ -94,31 +164,117 @@ function ped(id,fi){
   });
 }
 
+function openDetailModal(type,item){
+  const thumbHtml=item.foto?`<img src="${url(item)}" alt="${esc(item.judul||item.nama||'Gambar')}" style="${ps(item).replace(/^ style="/,'').replace(/"$/,'')}">`:av(item.judul||item.nama||'?');
+  let metaHtml='';
+  if(type==='kenangan'){
+    metaHtml=`<span class="dt-chip">KENANGAN</span><h3>${esc(item.judul||'Tanpa judul')}</h3><p class="dt-desc">${esc(item.caption||'Tidak ada deskripsi.')}</p>`;
+  }else if(type==='anggota'){
+    const soc=[item.ig?`IG: @${esc(item.ig)}`:'',item.tt?`TikTok: @${esc(item.tt)}`:''].filter(Boolean).join(' · ')||'Sosmed belum diisi';
+    metaHtml=`<span class="dt-chip">ANGGOTA</span><h3>${esc(item.nama||'Tanpa nama')}</h3><p class="dt-desc">${soc}</p>`;
+  }else if(type==='bph'){
+    metaHtml=`<span class="dt-chip">BPH · ${esc((R[item.id]||item.id).toUpperCase())}</span><h3>${esc(item.nama||'Belum diisi')}</h3><p class="dt-desc">Jabatan pengurus kelas</p>`;
+  }
+  dtCard.innerHTML=`<button type="button" class="adm-mclose" id="dtClose" aria-label="Tutup detail">✕</button><div class="dt-preview">${thumbHtml}</div><div class="dt-body">${metaHtml}</div>`;
+  dt.classList.add('on');
+  dtClose.onclick=()=>dt.classList.remove('on');
+}
+dt.onclick=e=>{if(e.target===dt)dt.classList.remove('on')};
+
+function openEditModal(type,item){
+  const eid='ed_'+item.id;
+  let fieldsHtml='';
+  if(type==='kenangan'){
+    fieldsHtml=`<label for="ej">Judul</label><input type="text" id="ej" value="${esc(item.judul||'')}" placeholder="Judul foto"><label for="ec">Deskripsi</label><textarea id="ec" rows="3" placeholder="Deskripsi foto">${esc(item.caption||'')}</textarea>`;
+  }else if(type==='anggota'){
+    fieldsHtml=`<label for="en">Nama anggota</label><input type="text" id="en" value="${esc(item.nama||'')}" placeholder="Nama anggota"><label for="eig">Instagram (opsional)</label><input type="text" id="eig" value="${esc(item.ig||'')}" placeholder="username_ig" autocapitalize="none"><label for="ett">TikTok (opsional)</label><input type="text" id="ett" value="${esc(item.tt||'')}" placeholder="username_tt" autocapitalize="none">`;
+  }else if(type==='bph'){
+    fieldsHtml=`<label for="ebn">Nama (${esc(R[item.id]||item.id)})</label><input type="text" id="ebn" value="${esc(item.nama==='Belum diisi'?'':(item.nama||''))}" placeholder="Nama pengurus">`;
+  }
+
+  edCard.innerHTML=`<button type="button" class="adm-mclose" id="edClose" aria-label="Tutup edit">✕</button><h3>Edit ${type==='kenangan'?'Foto Kenangan':type==='anggota'?'Anggota':'BPH'}</h3><div class="ed-photo-row"><div class="pw">${posUI(eid,item,item.judul||item.nama)}</div><div class="ed-file-col"><span class="ed-lbl">Ganti foto (opsional)</span>${fileUI(eid,type==='kenangan'?1100:600)}</div></div><div class="ed-fields">${fieldsHtml}</div><div class="ed-act"><button type="button" class="btn white sm" id="edCancel">Batal</button><button type="button" class="btn sm" id="edSave">Simpan</button></div>`;
+  ed.classList.add('on');
+  bindFileNames(edCard);
+  const fEl=edCard.querySelector(`#fi_${eid}`);
+  ped(eid,fEl,edCard);
+  edClose.onclick=edCancel.onclick=()=>ed.classList.remove('on');
+
+  edSave.onclick=async()=>{
+    let payload=null,okMsg='Perubahan disimpan ✅';
+    if(type==='kenangan'){
+      payload={action:'editKenangan',id:item.id,judul:ej.value,caption:ec.value,...pp(eid,edCard),foto:await file(fEl)};
+    }else if(type==='anggota'){
+      payload={action:'editAnggota',id:item.id,nama:en.value,ig:eig.value,tt:ett.value,...pp(eid,edCard),foto:await file(fEl)};
+    }else if(type==='bph'){
+      payload={action:'pengurus',id:item.id,nama:ebn.value,...pp(eid,edCard),foto:await file(fEl)};
+      okMsg=(R[item.id]||'Data')+' disimpan ✅';
+    }
+    const ok=await run(edSave,payload,okMsg);
+    if(ok)ed.classList.remove('on');
+  };
+}
+ed.onclick=e=>{if(e.target===ed)ed.classList.remove('on')};
+
+const rowThumb=item=>item.foto?`<img class="lst-thumb-img" src="${url(item)}" alt="${esc(item.judul||item.nama||'Foto')}"${ps(item)}>`:`<div class="lst-thumb-av">${esc(((item.judul||item.nama||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('')||'').toUpperCase())}</div>`;
+
+const rowActions=(type,id,confirmMsg)=>`<div class="lst-actions"><button type="button" class="act-btn act-detail" data-act-detail="${type}:${esc(id)}" title="Detail gambar" aria-label="Detail gambar">${ICO_EYE}<span>Detail</span></button><button type="button" class="act-btn act-edit" data-act-edit="${type}:${esc(id)}" title="Edit" aria-label="Edit">${ICO_PENCIL}</button><button type="button" class="act-btn act-del" data-act-del="${type}:${esc(id)}" data-confirm="${esc(confirmMsg)}" title="Hapus" aria-label="Hapus">${ICO_TRASH}</button></div>`;
+
+function bindListActions(collections){
+  pn.querySelectorAll('[data-act-detail]').forEach(btn=>{
+    btn.onclick=()=>{
+      const [type,id]=btn.dataset.actDetail.split(':');
+      const item=(collections[type]||[]).find(x=>String(x.id)===id);
+      if(item)openDetailModal(type,item);
+    };
+  });
+  pn.querySelectorAll('[data-act-edit]').forEach(btn=>{
+    btn.onclick=()=>{
+      const [type,id]=btn.dataset.actEdit.split(':');
+      const item=(collections[type]||[]).find(x=>String(x.id)===id);
+      if(item)openEditModal(type,item);
+    };
+  });
+  pn.querySelectorAll('[data-act-del]').forEach(btn=>{
+    btn.onclick=()=>{
+      const [type,id]=btn.dataset.actDel.split(':');
+      const msg=btn.dataset.confirm||'Hapus data ini?';
+      if(!confirm(msg))return;
+      if(type==='bph')run(btn,{action:'delPengurus',id},(R[id]||'Data')+' dihapus');
+      else run(btn,{action:'del',id},type==='kenangan'?'Foto dihapus':'Anggota dihapus');
+    };
+  });
+}
+
 function draw(){
- if(tab==='info'){const s=D.settings;pn.innerHTML=`<h2>Info kelas</h2><p>Tampil di halaman depan website.</p><label>Nama kelas</label><input type="text" id="ik" value="${esc(s.kelas)}"><label>Keterangan (angkatan / prodi)</label><input type="text" id="is" value="${esc(s.sub)}"><label>Kalimat sambutan</label><textarea id="ii" rows="3">${esc(s.intro)}</textarea><div style="margin-top:18px"><button class="btn sm" id="sv">Simpan info</button></div>`;
-  sv.onclick=()=>run(sv,{action:'settings',kelas:ik.value,sub:is.value,intro:ii.value},'Info disimpan ✅')}
- if(tab==='bph'){
-  const bphItems=D.adminPengurus||D.pengurus;
-  pn.innerHTML=`<h2>BPH kelas</h2><p>Isi nama dan pilih foto tiap jabatan. Klik foto untuk mengatur posisi.</p><div class="agrid">`+bphItems.map(p=>`<div class="acard">${posUI(p.id,p,p.nama)}<b>${R[p.id]}</b><input type="text" placeholder="Nama" value="${esc(p.nama==='Belum diisi'?'':p.nama)}" data-n="${p.id}">${fileUI(p.id,500)}<div class="bt"><button class="btn sm" data-s="${p.id}">Simpan</button><button class="del" data-dbph="${p.id}">Hapus</button></div></div>`).join('')+'</div>';
-  bindFileNames();
-  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'pengurus',id,nama:q('n',id).value,...pp(id),foto:await file(q('f',id))},R[id]+' disimpan ✅')});
-  pn.querySelectorAll('[data-dbph]').forEach(b=>b.onclick=()=>confirm('Hapus data '+R[b.dataset.dbph]+' ini?')&&run(b,{action:'delPengurus',id:b.dataset.dbph},R[b.dataset.dbph]+' dihapus'));
-  bphItems.forEach(p=>ped(p.id));
+ if(tab==='info'){
+  const s=D.settings;
+  pn.innerHTML=`<div class="adm-sec-head"><h2>Info kelas</h2><p>Tampil di halaman depan website.</p></div><label for="ik">Nama kelas</label><input type="text" id="ik" value="${esc(s.kelas)}"><label for="is">Keterangan (angkatan / prodi)</label><input type="text" id="is" value="${esc(s.sub)}"><label for="ii">Kalimat sambutan</label><textarea id="ii" rows="3">${esc(s.intro)}</textarea><div style="margin-top:18px"><button type="button" class="btn sm" id="sv">Simpan info</button></div>`;
+  sv.onclick=()=>run(sv,{action:'settings',kelas:ik.value,sub:is.value,intro:ii.value},'Info disimpan ✅');
  }
- if(tab==='anggota'){pn.innerHTML=`<h2>Anggota kelas (${D.anggota.length})</h2><p>Tambah, ganti nama/foto/sosmed, atau hapus. Tanpa foto, tampil inisial. Klik foto untuk atur posisi.</p><div class="f addf"><div class="pw"><div class="aph" data-p="new"><div class="av" style="background:#c9bff0">+</div></div><div class="hint">Klik foto untuk atur posisi</div></div><div class="pf"><input type="text" id="an" placeholder="Nama anggota baru"><input type="text" id="aig" placeholder="Instagram (opsional)" autocapitalize="none"><input type="text" id="atk" placeholder="TikTok (opsional)" autocapitalize="none">${fileUI('new_a',600)}<div><button class="btn sm" id="aa">Tambah</button></div></div></div><div class="agrid">`+(D.anggota.map(a=>`<div class="acard">${posUI(a.id,a,a.nama)}<input type="text" value="${esc(a.nama)}" data-n="${a.id}"><input type="text" placeholder="Instagram (opsional)" value="${esc(a.ig)}" data-ig="${a.id}" autocapitalize="none"><input type="text" placeholder="TikTok (opsional)" value="${esc(a.tt)}" data-tk="${a.id}" autocapitalize="none">${fileUI(a.id,600)}<div class="bt"><button class="btn sm" data-s="${a.id}">Simpan</button><button class="del" data-d="${a.id}">Hapus</button></div></div>`).join('')||'<div class="note">Belum ada anggota.</div>')+'</div>';
+
+ if(tab==='bph'){
+  const bphItems=D.adminPengurus||D.pengurus||[];
+  pn.innerHTML=`<div class="adm-sec-head"><h2>BPH kelas</h2><p>Daftar pengurus kelas. Klik Detail untuk melihat foto, Pensil untuk edit, atau Tong sampah untuk hapus.</p></div><div class="lst-card"><div class="lst-head"><span>PENGURUS</span><span>JABATAN</span><span>AKSI</span></div><div class="lst-body">`+bphItems.map(p=>`<div class="lst-row"><div class="lst-main"><div class="lst-thumb">${rowThumb(p)}</div><div class="lst-info"><b>${esc(p.nama||'Belum diisi')}</b><small>${p.foto?'Foto tersedia':'Belum ada foto'}</small></div></div><div class="lst-mid"><span class="lst-badge">${esc(R[p.id]||p.id)}</span></div>${rowActions('bph',p.id,'Hapus data '+(R[p.id]||p.id)+' ini?')}</div>`).join('')+'</div></div>';
+  bindListActions({bph:bphItems});
+ }
+
+ if(tab==='anggota'){
+  pn.innerHTML=`<div class="adm-sec-head"><h2>Anggota kelas (${D.anggota.length})</h2><p>Tambah anggota baru di atas, lalu kelola daftar yang sudah ada secara ringkas.</p></div><div class="f addf"><div class="pw"><div class="aph" data-p="new"><div class="av" style="background:#c9bff0">+</div></div><div class="hint">Klik foto untuk atur posisi</div></div><div class="pf"><input type="text" id="an" placeholder="Nama anggota baru"><input type="text" id="aig" placeholder="Instagram (opsional)" autocapitalize="none"><input type="text" id="atk" placeholder="TikTok (opsional)" autocapitalize="none">${fileUI('new_a',600)}<div><button type="button" class="btn sm" id="aa">Tambah</button></div></div></div><input type="text" class="search adm-search" id="qAnggota" placeholder="Cari nama atau sosmed anggota…"><div class="lst-card"><div class="lst-head"><span>ANGGOTA</span><span>SOSMED</span><span>AKSI</span></div><div class="lst-body" id="anggotaList">`+(D.anggota.map(a=>{const soc=[a.ig?'@'+a.ig:'',a.tt?'TikTok: @'+a.tt:''].filter(Boolean).join(' · ')||'—';return`<div class="lst-row" data-search="${esc((a.nama+' '+(a.ig||'')+' '+(a.tt||'')).toLowerCase())}"><div class="lst-main"><div class="lst-thumb">${rowThumb(a)}</div><div class="lst-info"><b>${esc(a.nama)}</b><small>${a.foto?'Foto profil':'Inisial otomatis'}</small></div></div><div class="lst-mid"><span class="lst-subtext">${esc(soc)}</span></div>${rowActions('anggota',a.id,'Hapus anggota ini?')}</div>`}).join('')||'<div class="note">Belum ada anggota.</div>')+'</div></div>';
   bindFileNames();
   const afEl=pn.querySelector('#fi_new_a');
+  ped('new',afEl);
   aa.onclick=async()=>run(aa,{action:'addAnggota',nama:an.value,ig:aig.value,tt:atk.value,...pp('new'),foto:await file(afEl)},'Anggota ditambah ✅');
-  ped('new',afEl);D.anggota.forEach(a=>ped(a.id));
-  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'editAnggota',id,nama:q('n',id).value,ig:q('ig',id).value,tt:q('tk',id).value,...pp(id),foto:await file(q('f',id))},'Perubahan disimpan ✅')});
-  pn.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Hapus anggota ini?')&&run(b,{action:'del',id:b.dataset.d},'Anggota dihapus'))}
- if(tab==='kenangan'){pn.innerHTML=`<h2>Foto kenangan (${D.kenangan.length})</h2><p>Upload foto baru, atau edit judul, deskripsi, dan foto yang sudah ada. Klik foto untuk atur posisi.</p><div class="f"><input type="text" id="mj" placeholder="Judul (opsional)"><input type="text" id="mc" placeholder="Deskripsi (opsional)">${fileUI('new_k',1100,'image/*',true)}<button class="btn sm" id="ma">Unggah</button></div><div class="agrid">`+(D.kenangan.map(k=>`<div class="acard">${posUI(k.id,k,k.judul)}<input type="text" placeholder="Judul" value="${esc(k.judul)}" data-j="${k.id}"><textarea rows="2" placeholder="Deskripsi" data-c="${k.id}">${esc(k.caption)}</textarea>${fileUI(k.id,1100)}<div class="bt"><button class="btn sm" data-s="${k.id}">Simpan</button><button class="del" data-d="${k.id}">Hapus</button></div></div>`).join('')||'<div class="note">Belum ada foto kenangan.</div>')+'</div>';
+  qAnggota.oninput=()=>{const kw=qAnggota.value.trim().toLowerCase();pn.querySelectorAll('#anggotaList .lst-row').forEach(r=>{r.hidden=!!kw&&!(r.dataset.search||'').includes(kw)})};
+  bindListActions({anggota:D.anggota});
+ }
+
+ if(tab==='kenangan'){
+  pn.innerHTML=`<div class="adm-sec-head"><h2>Foto kenangan (${D.kenangan.length})</h2><p>Unggah foto baru di atas, lalu kelola hasil upload dalam daftar ringkas di bawah.</p></div><div class="f"><input type="text" id="mj" placeholder="Judul (opsional)"><input type="text" id="mc" placeholder="Deskripsi (opsional)">${fileUI('new_k',1100,'image/*',true)}<button type="button" class="btn sm" id="ma">Unggah</button></div><div class="lst-card"><div class="lst-head"><span>KENANGAN</span><span>DESKRIPSI</span><span>AKSI</span></div><div class="lst-body">`+(D.kenangan.map(k=>`<div class="lst-row"><div class="lst-main"><div class="lst-thumb">${rowThumb(k)}</div><div class="lst-info"><b>${esc(k.judul||'Kenangan')}</b><small>${k.foto?'Gambar tersimpan':'Tanpa gambar'}</small></div></div><div class="lst-mid"><span class="lst-subtext">${esc(k.caption||'—')}</span></div>${rowActions('kenangan',k.id,'Hapus foto ini?')}</div>`).join('')||'<div class="note">Belum ada foto kenangan.</div>')+'</div></div>';
   bindFileNames();
   const mfEl=pn.querySelector('#fi_new_k');
   ma.onclick=async()=>{const fs=[...mfEl.files];if(!fs.length)return toast('Pilih foto dulu');ma.disabled=true;let n=0;try{for(const f of fs){ma.textContent='Upload '+(++n)+'/'+fs.length;await api({action:'addKenangan',judul:mj.value,caption:mc.value,foto:await resize(f,1100)})}toast(fs.length+' foto terupload ✅')}catch(e){toast(e.message)}await load()};
-  D.kenangan.forEach(k=>ped(k.id));
-  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'editKenangan',id,judul:q('j',id).value,caption:q('c',id).value,...pp(id),foto:await file(q('f',id))},'Perubahan disimpan ✅')});
-  pn.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Hapus foto ini?')&&run(b,{action:'del',id:b.dataset.d},'Foto dihapus'))}
+  bindListActions({kenangan:D.kenangan});
+ }
 }
 if(tok)start();
 </script></body></html>
