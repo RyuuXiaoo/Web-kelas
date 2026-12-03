@@ -1,8 +1,19 @@
 const crypto = require('crypto');
 const db = require('../lib/db');
-const U = process.env.ADMIN_USER || 'aksarunica', P = process.env.ADMIN_PASS || 'aksarunuca';
+const U = process.env.ADMIN_USER || 'akasrunica', P = process.env.ADMIN_PASS || 'akasrunica';
 const TOKEN = crypto.createHash('sha256').update(U + ':' + P + ':' + (process.env.ADMIN_SECRET || 'kelas')).digest('hex');
 const txt = (s, n = 80) => String(s || '').trim().slice(0, n);
+const num = (v, lo, hi, d) => { v = parseFloat(v); return isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v * 10) / 10)) : d; };
+const pos = b => ({ x: num(b.x, 0, 100, 50), y: num(b.y, 0, 100, 50), z: num(b.z, 1, 3, 1) });
+const handle = (v, hosts, label) => {
+  v = String(v || '').trim(); if (!v) return '';
+  const m = v.match(/^(?:https?:\/\/)?(?:[\w-]+\.)*([\w-]+\.[a-z]{2,})\/(.*)$/i);
+  if (m) { if (!hosts.includes(m[1].toLowerCase())) throw new Error('Link ' + label + ' tidak valid'); v = m[2]; }
+  v = v.split(/[/?#]/)[0].replace(/^@/, '');
+  if (!/^[\w.]{1,40}$/.test(v)) throw new Error('Username ' + label + ' tidak valid');
+  return v;
+};
+const sosmed = b => ({ ig: handle(b.ig, ['instagram.com', 'instagr.am'], 'Instagram'), tt: handle(b.tt, ['tiktok.com'], 'TikTok') });
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).end();
   const b = req.body || {};
@@ -21,24 +32,31 @@ module.exports = async (req, res) => {
       case 'pengurus': {
         if (!['ketua', 'bendahara', 'sekretaris'].includes(b.id)) throw new Error('Jabatan tidak valid');
         const s = { type: 'pengurus', nama: txt(b.nama) || 'Belum diisi' };
+        if (b.x !== undefined) Object.assign(s, pos(b));
         if (b.foto) Object.assign(s, await photo(b.id, b.foto));
         await it.updateOne({ _id: b.id }, { $set: s }, { upsert: true }); break;
+      }
+      case 'delPengurus': {
+        if (!['ketua', 'bendahara', 'sekretaris'].includes(b.id)) throw new Error('Jabatan tidak valid');
+        await it.updateOne({ _id: b.id }, { $set: { type: 'pengurus', nama: 'Belum diisi', foto: false, x: 50, y: 50, z: 1, v: Date.now() } }, { upsert: true });
+        await ph.deleteOne({ _id: b.id });
+        break;
       }
       case 'addAnggota': case 'addKenangan': {
         const id = crypto.randomUUID(), k = b.action === 'addAnggota';
         const s = { type: k ? 'anggota' : 'kenangan', createdAt: Date.now() };
-        if (k) { s.nama = txt(b.nama); if (!s.nama) throw new Error('Nama wajib diisi'); } else { s.judul = txt(b.judul, 60); s.caption = txt(b.caption, 300); }
+        if (k) { s.nama = txt(b.nama); if (!s.nama) throw new Error('Nama wajib diisi'); Object.assign(s, sosmed(b), pos(b)); } else { s.judul = txt(b.judul, 60); s.caption = txt(b.caption, 300); }
         if (b.foto) Object.assign(s, await photo(id, b.foto)); else if (!k) throw new Error('Foto wajib dipilih');
         await it.insertOne({ _id: id, ...s }); break;
       }
       case 'editAnggota': {
-        const s = { nama: txt(b.nama) };
+        const s = { nama: txt(b.nama), ...sosmed(b), ...pos(b) };
         if (!s.nama) throw new Error('Nama wajib diisi');
         if (b.foto) Object.assign(s, await photo(String(b.id), b.foto));
         await it.updateOne({ _id: String(b.id), type: 'anggota' }, { $set: s }); break;
       }
       case 'editKenangan': {
-        const s = { judul: txt(b.judul, 60), caption: txt(b.caption, 300) };
+        const s = { judul: txt(b.judul, 60), caption: txt(b.caption, 300), ...(b.x !== undefined ? pos(b) : {}) };
         if (b.foto) Object.assign(s, await photo(String(b.id), b.foto));
         await it.updateOne({ _id: String(b.id), type: 'kenangan' }, { $set: s }); break;
       }
