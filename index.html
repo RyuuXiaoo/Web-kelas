@@ -1,18 +1,21 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/style.css"><title>Kelas Kita</title></head>
-<body><div id="nav"></div><main><div class="wrap">
-<header class="hero"><div><h1 id="h1">&nbsp;</h1><p id="intro"></p><a class="btn" href="/kenangan">Lihat kenangan</a><a class="btn ghost" href="/anggota">Kenali anggota</a></div><div class="stage" id="stage"></div></header>
-<section><div class="sec-head"><div><h2>Pengurus kelas</h2><p>Tiga orang yang menjaga kelas tetap jalan.</p></div></div><div class="pengurus" id="pg"></div></section>
-<section><div class="sec-head"><div><h2>Anggota kelas</h2><p id="cnt"></p></div><a class="btn ghost sm" href="/anggota">Lihat semua</a></div><div class="grid" id="ag"></div></section>
-<section><div class="sec-head"><div><h2>Foto kenangan</h2><p>Momen terbaru dari kelas kita.</p></div><a class="btn ghost sm" href="/kenangan">Lihat semua</a></div><div class="grid" id="mm"></div></section>
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/style.css"><title>Kelas Kita</title></head>
+<body><div id="nav"></div><main>
+<div class="wrap"><header class="hero"><div class="rvg"><h1 id="h1">&nbsp;</h1><p id="intro"></p><div class="btns"><a class="btn" href="/kenangan">Cek kenangan 📸</a><a class="btn white" href="/anggota">Kenalan yuk 👋</a></div></div><div class="stage" id="stage"></div></header></div>
+<div class="mq"><div id="mq"></div></div>
+<div class="wrap">
+<section><div class="sec-head rvg"><div><h2><span class="hl">BPH</span> kelas</h2><p>Trio yang bikin kelas tetep jalan.</p></div></div><div class="bph rvg" id="pg"></div></section>
+<section><div class="sec-head rvg"><div><h2>Anak <span class="hl y">kelas</span></h2><p id="cnt"></p></div><a class="btn white sm" href="/anggota">Lihat semua</a></div><div class="grid rvg" id="ag"></div></section>
+<section><div class="sec-head rvg"><div><h2>Galeri <span class="hl b">kenangan</span></h2><p>Momen yang gak boleh di-skip.</p></div><a class="btn white sm" href="/kenangan">Lihat semua</a></div><div class="grid rvg" id="mm"></div></section>
 </div></main><div id="ft"></div><script src="/assets/app.js"></script><script>
-const R={ketua:'Ketua kelas',bendahara:'Bendahara',sekretaris:'Sekretaris'};
+const R={ketua:'Ketua',bendahara:'Bendahara',sekretaris:'Sekretaris'};
 boot('home',d=>{
  const w=d.settings.kelas.split(' '),last=w.pop();$('#h1').innerHTML=(w.length?esc(w.join(' '))+' ':'')+'<span>'+esc(last)+'</span>';$('#intro').textContent=d.settings.intro;
  const sl=d.kenangan.slice(0,6);
- $('#stage').innerHTML=sl.length?sl.map((k,i)=>`<figure class="slide ${i?'':'on'}"><div class="ph">${pic(k,k.caption)}</div><figcaption>${esc(k.caption)||esc(d.settings.sub)}</figcaption></figure>`).join(''):`<figure class="slide on"><div class="ph ph0">Foto kenangan akan tampil di sini.<br>Tambahkan lewat halaman admin.</div><figcaption>${esc(d.settings.sub)}</figcaption></figure>`;
+ $('#stage').innerHTML=sl.length?sl.map((k,i)=>`<figure class="slide ${i?'':'on'}"><div class="ph">${pic(k,k.judul)}</div><figcaption>${esc(k.judul||k.caption)||esc(d.settings.sub)}</figcaption></figure>`).join(''):`<figure class="slide on"><div class="ph ph0">Foto kenangan bakal muncul di sini.<br>Upload lewat halaman admin ya!</div><figcaption>${esc(d.settings.sub)}</figcaption></figure>`;
  const el=[...$('#stage').children];let n=0;if(el.length>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{el[n].classList.remove('on');n=(n+1)%el.length;el[n].classList.add('on')},3800);
- $('#pg').innerHTML=d.pengurus.map(p=>`<figure class="card"><div class="ph">${pic(p,p.nama)}</div><figcaption><span class="tag">${R[p.id]}</span>${esc(p.nama)}</figcaption></figure>`).join('');
- $('#cnt').textContent=d.anggota.length?d.anggota.length+' orang di kelas ini.':'Belum ada anggota.';
+ const t=esc(d.settings.kelas)+' ✦ '+esc(d.settings.sub||'solid terus')+' ✦ ';$('#mq').innerHTML=t.repeat(12);
+ $('#pg').innerHTML=d.pengurus.map(p=>`<div class="bcard"><div class="bimg">${pic(p,p.nama)}</div><div><span class="tag">${R[p.id]}</span><b>${esc(p.nama)}</b></div></div>`).join('');
+ $('#cnt').textContent=d.anggota.length?d.anggota.length+' orang, 1 frekuensi.':'Belum ada anggota.';
  $('#ag').innerHTML=memberCards(d.anggota.slice(0,8));$('#mm').innerHTML=memCards(d.kenangan.slice(0,8));memBind($('#mm'));
 });
 </script></body></html>
