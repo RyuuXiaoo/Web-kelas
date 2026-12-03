@@ -5,8 +5,14 @@ const url=o=>`/api/img?id=${encodeURIComponent(o.id)}&v=${o.v}`;
 const ps=o=>{const x=o.x??50,y=o.y??50,z=o.z||1;return x==50&&y==50&&z==1?'':` style="object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;transform:scale(${z})"`};
 const pic=(o,n)=>o.foto?`<img src="${url(o)}" alt="${esc(n)}" loading="lazy"${ps(o)}>`:av(n);
 async function getData(){const r=await fetch('/api/data');const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Gagal memuat data');return j}
+const ADMIN_SVG=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`;
 function chrome(active,name){
- $('#nav').innerHTML=`<nav><div class="wrap"><b><a href="/">${esc(name)}</a></b><div>${[['home','/','Beranda'],['anggota','/anggota','Anggota'],['kenangan','/kenangan','Kenangan']].map(l=>`<a href="${l[1]}" class="${l[0]===active?'on':''}">${l[2]}</a>`).join('')}</div></div></nav>`;
+ const navItems=[
+  {k:'home',href:'/',label:'Beranda',ic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>'},
+  {k:'anggota',href:'/anggota',label:'Anggota',ic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'},
+  {k:'kenangan',href:'/kenangan',label:'Kenangan',ic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M8 5l1.5-2h5L16 5"/></svg>'}
+ ];
+ $('#nav').innerHTML=`<header class="top-bar"><div class="wrap"><a class="brand" href="/">${esc(name)}</a><a class="admin-ico" href="/admin" aria-label="Halaman Admin" title="Halaman Admin">${ADMIN_SVG}</a></div></header><nav class="bottom-nav" aria-label="Navigasi utama"><div class="bottom-nav-inner">${navItems.map(l=>`<a href="${l.href}" class="${l.k===active?'on':''}">${l.ic}<span>${l.label}</span></a>`).join('')}</div></nav>`;
  $('#ft').innerHTML=`<footer><div class="wrap"><span>© ${new Date().getFullYear()} ${esc(name)} 💜</span><a href="/admin">Masuk admin</a></div></footer>`;
  if(!$('#bar')){const b=document.createElement('div');b.id='bar';document.body.prepend(b);addEventListener('scroll',()=>{const h=document.documentElement;b.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight||1)*100)+'%'},{passive:true})}
 }
@@ -21,7 +27,7 @@ function boot(active,render){
 }
 function lightbox(src,j,c){let l=$('#lb');if(!l){l=document.createElement('div');l.id='lb';l.innerHTML='<div><img alt=""><b></b><p></p></div>';l.onclick=()=>l.classList.remove('on');document.body.append(l);addEventListener('keydown',e=>e.key==='Escape'&&l.classList.remove('on'))}
  $('img',l).src=src;$('b',l).textContent=j||'';$('p',l).textContent=c||'';l.classList.add('on')}
-const memCards=l=>l.map(k=>`<figure class="card zoom" data-s="${url(k)}" data-j="${esc(k.judul)}" data-c="${esc(k.caption)}"><div class="ph"><img src="${url(k)}" alt="${esc(k.judul||k.caption||'Foto kenangan')}" loading="lazy"></div><figcaption><b>${esc(k.judul)||'Kenangan'}</b><small>${esc(k.caption)||'&nbsp;'}</small></figcaption></figure>`).join('')||'<div class="note">Belum ada foto kenangan.</div>';
+const memCards=l=>l.map(k=>`<figure class="card zoom" data-s="${url(k)}" data-j="${esc(k.judul)}" data-c="${esc(k.caption)}"><div class="ph"><img src="${url(k)}" alt="${esc(k.judul||k.caption||'Foto kenangan')}" loading="lazy"${ps(k)}></div><figcaption><b>${esc(k.judul)||'Kenangan'}</b><small>${esc(k.caption)||'&nbsp;'}</small></figcaption></figure>`).join('')||'<div class="note">Belum ada foto kenangan.</div>';
 const memBind=r=>r.querySelectorAll('.zoom').forEach(f=>f.onclick=()=>lightbox(f.dataset.s,f.dataset.j,f.dataset.c));
 const MEM={};
 const SO={
