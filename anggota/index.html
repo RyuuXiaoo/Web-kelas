@@ -1,7 +1,7 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/style.css"><title>Anggota</title></head>
-<body><div id="nav"></div><main><div class="wrap"><div class="page-head"><h1>Anggota kelas</h1><p id="cnt">Memuat…</p><input class="search" id="q" type="text" placeholder="Cari nama…" aria-label="Cari nama"></div>
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/style.css"><title>Anggota</title></head>
+<body><div id="nav"></div><main><div class="wrap"><div class="page-head rvg"><h1>Anak <span class="hl y">kelas</span></h1><p id="cnt">Memuat…</p><input class="search" id="q" type="text" placeholder="Cari nama temen…" aria-label="Cari nama"></div>
 <section style="padding-top:3vh"><div class="grid" id="ag"></div></section></div></main><div id="ft"></div><script src="/assets/app.js"></script><script>
-boot('anggota',d=>{const all=d.anggota;$('#cnt').textContent=all.length+' orang di kelas ini.';
- const show=()=>{const q=$('#q').value.toLowerCase(),l=all.filter(a=>a.nama.toLowerCase().includes(q));$('#ag').innerHTML=l.length?memberCards(l):'<div class="note">Tidak ada nama yang cocok.</div>'};
+boot('anggota',d=>{const all=d.anggota;$('#cnt').textContent=all.length+' orang, 1 frekuensi.';
+ const show=()=>{const q=$('#q').value.toLowerCase(),l=all.filter(a=>a.nama.toLowerCase().includes(q));$('#ag').innerHTML=l.length?memberCards(l):'<div class="note">Gak ketemu, coba nama lain.</div>';$('#ag').classList.add('rvg');document.querySelectorAll('#ag .rv').forEach(e=>e.classList.remove('rv'));reveal()};
  $('#q').oninput=show;show()});
 </script></body></html>
