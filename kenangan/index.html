@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/style.css"><title>Kenangan</title></head>
+<body><div id="nav"></div><main><div class="wrap"><div class="page-head"><h1>Foto kenangan</h1><p id="cnt">Memuat…</p></div>
+<section style="padding-top:3vh"><div class="grid" id="mm"></div></section></div></main><div id="ft"></div><script src="/assets/app.js"></script><script>
+boot('kenangan',d=>{$('#cnt').textContent=d.kenangan.length?d.kenangan.length+' foto. Klik untuk memperbesar.':'Belum ada foto.';$('#mm').innerHTML=memCards(d.kenangan);memBind($('#mm'))});
+</script></body></html>
