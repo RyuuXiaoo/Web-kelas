@@ -7,19 +7,34 @@ const pic=(o,n)=>o.foto?`<img src="${url(o)}" alt="${esc(n)}" loading="lazy"${ps
 async function getData(){const r=await fetch('/api/data');const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Gagal memuat data');return j}
 
 // Playlist musik (taruh file audio di /assets/music/ atau pakai URL audio langsung)
-const PLAYLIST=[
+
+ const PLAYLIST=[
  {title:'Malu Malu',artist:'Dia,Indahkus,Dewangga ',src:'/assets/music/lagu1.mp3'},
  {title:'Bukan Superstar',artist:'Project Pop',src:'/assets/music/lagu2.mp3'}
 ];
 
+const MP_KEY='wk_music_state_v1';
 const fmtTime=s=>{if(!isFinite(s)||s<0)return'0:00';const m=Math.floor(s/60),sec=Math.floor(s%60);return m+':'+(sec<10?'0':'')+sec};
+const readMpState=()=>{try{return JSON.parse(sessionStorage.getItem(MP_KEY)||'{}')||{}}catch{return{}}};
+const writeMpState=patch=>{
+ try{
+  const cur=readMpState();
+  const next={...cur,...patch,ts:Date.now()};
+  sessionStorage.setItem(MP_KEY,JSON.stringify(next));
+ }catch{}
+};
 
 function initMusicPlayer(){
  const host=$('#mp-box');if(!host)return;
- let idx=0,audio=initMusicPlayer._audio;
+ const saved=readMpState();
+ let idx=typeof saved.idx==='number'?saved.idx:0;
+ if(!PLAYLIST.length)idx=0;
+ else idx=((idx%PLAYLIST.length)+PLAYLIST.length)%PLAYLIST.length;
+
+ let audio=initMusicPlayer._audio;
  if(!audio){
   audio=new Audio();
-  audio.preload='metadata';
+  audio.preload='auto';
   initMusicPlayer._audio=audio;
  }
  host.innerHTML=`
@@ -57,6 +72,15 @@ function initMusicPlayer(){
  const icoPlay=$('#mp-ico-play'),icoPause=$('#mp-ico-pause'),curEl=$('#mp-cur'),durEl=$('#mp-dur');
  const trackEl=$('#mp-track'),fillEl=$('#mp-fill'),thumbEl=$('#mp-thumb');
 
+ const updateProgressUI=(cur,dur)=>{
+  const pct=dur>0?Math.max(0,Math.min(100,(cur/dur)*100)):0;
+  fillEl.style.width=pct+'%';
+  thumbEl.style.left=pct+'%';
+  curEl.textContent=fmtTime(cur);
+  durEl.textContent=fmtTime(dur);
+  trackEl.setAttribute('aria-valuenow',Math.round(pct));
+ };
+
  const syncPlayIcon=()=>{
   const playing=!audio.paused;
   icoPlay.style.display=playing?'none':'block';
@@ -65,22 +89,45 @@ function initMusicPlayer(){
   playBtn.setAttribute('aria-label',playing?'Jeda musik':'Putar musik');
  };
 
- const loadTrack=(i,autoplay=false)=>{
+ const saveSnapshot=(forcePlaying)=>{
+  const tr=PLAYLIST[idx]||{};
+  const isPlaying=typeof forcePlaying==='boolean'?forcePlaying:!audio.paused;
+  writeMpState({
+   idx,
+   src:tr.src||'',
+   playing:isPlaying,
+   time:isFinite(audio.currentTime)?audio.currentTime:0,
+   dur:isFinite(audio.duration)?audio.duration:0
+  });
+ };
+
+ const applySeekTime=sec=>{
+  if(!isFinite(sec)||sec<0)return;
+  const setNow=()=>{
+   try{audio.currentTime=sec}catch{}
+   updateProgressUI(sec,audio.duration||saved.dur||0);
+  };
+  if(audio.readyState>=1){setNow()}
+  else{audio.addEventListener('loadedmetadata',setNow,{once:true})}
+ };
+
+ const loadTrack=(i,autoplay=false,startSec=0)=>{
   if(!PLAYLIST.length){titleEl.textContent='Belum ada lagu';subEl.textContent='Tambahkan file di assets/music';return}
-  idx=(i+PLAYLIST.length)%PLAYLIST.length;
+  idx=((i%PLAYLIST.length)+PLAYLIST.length)%PLAYLIST.length;
   const tr=PLAYLIST[idx];
   titleEl.textContent=tr.title||'Judul Music';
   subEl.textContent=tr.artist||'Aksarunica';
   if(audio.getAttribute('data-src')!==tr.src){
    audio.src=tr.src;
    audio.setAttribute('data-src',tr.src);
-   fillEl.style.width='0%';
-   thumbEl.style.left='0%';
-   curEl.textContent='0:00';
-   durEl.textContent='0:00';
+   updateProgressUI(0,saved.idx===idx?(saved.dur||0):0);
   }
+  if(startSec>0){
+   applySeekTime(startSec);
+  }
+  saveSnapshot(autoplay);
   if(autoplay){
-   audio.play().catch(()=>{titleEl.textContent=tr.title+' (file belum ada)';syncPlayIcon()});
+   audio.play().then(()=>saveSnapshot(true)).catch(()=>{titleEl.textContent=tr.title+' (tap play untuk lanjut)';syncPlayIcon()});
   }else{
    syncPlayIcon();
   }
@@ -89,58 +136,78 @@ function initMusicPlayer(){
  const seekByClientX=clientX=>{
   const rect=trackEl.getBoundingClientRect();
   const ratio=Math.max(0,Math.min(1,(clientX-rect.left)/(rect.width||1)));
-  fillEl.style.width=(ratio*100)+'%';
-  thumbEl.style.left=(ratio*100)+'%';
-  trackEl.setAttribute('aria-valuenow',Math.round(ratio*100));
-  if(isFinite(audio.duration)&&audio.duration>0){
-   audio.currentTime=ratio*audio.duration;
-   curEl.textContent=fmtTime(audio.currentTime);
+  const dur=isFinite(audio.duration)&&audio.duration>0?audio.duration:(saved.dur||0);
+  updateProgressUI(dur>0?ratio*dur:0,dur);
+  if(dur>0){
+   try{audio.currentTime=ratio*dur}catch{}
+   saveSnapshot();
   }
  };
 
  playBtn.onclick=()=>{
   if(!PLAYLIST.length)return;
-  if(!audio.src)loadTrack(idx,false);
+  if(!audio.src)loadTrack(idx,false,saved.time||0);
   if(audio.paused){
-   audio.play().catch(()=>{const tr=PLAYLIST[idx];titleEl.textContent=(tr?.title||'Musik')+' (taruh file di assets/music)';syncPlayIcon()});
+   audio.play().then(()=>saveSnapshot(true)).catch(()=>{const tr=PLAYLIST[idx];titleEl.textContent=(tr?.title||'Musik')+' (taruh file di assets/music)';syncPlayIcon()});
   }else{
    audio.pause();
+   saveSnapshot(false);
   }
  };
- prevBtn.onclick=()=>loadTrack(idx-1,!audio.paused);
- nextBtn.onclick=()=>loadTrack(idx+1,!audio.paused);
+ prevBtn.onclick=()=>loadTrack(idx-1,!audio.paused,0);
+ nextBtn.onclick=()=>loadTrack(idx+1,!audio.paused,0);
 
  let seeking=false;
  trackEl.onpointerdown=e=>{seeking=true;trackEl.setPointerCapture(e.pointerId);seekByClientX(e.clientX)};
  trackEl.onpointermove=e=>{if(seeking)seekByClientX(e.clientX)};
- trackEl.onpointerup=trackEl.onpointercancel=()=>{seeking=false};
+ trackEl.onpointerup=trackEl.onpointercancel=()=>{seeking=false;saveSnapshot()};
  trackEl.onkeydown=e=>{
   if(!isFinite(audio.duration)||!audio.duration)return;
-  if(e.key==='ArrowRight'){e.preventDefault();audio.currentTime=Math.min(audio.duration,audio.currentTime+5)}
-  if(e.key==='ArrowLeft'){e.preventDefault();audio.currentTime=Math.max(0,audio.currentTime-5)}
+  if(e.key==='ArrowRight'){e.preventDefault();audio.currentTime=Math.min(audio.duration,audio.currentTime+5);saveSnapshot()}
+  if(e.key==='ArrowLeft'){e.preventDefault();audio.currentTime=Math.max(0,audio.currentTime-5);saveSnapshot()}
  };
 
- audio.onplay=syncPlayIcon;
- audio.onpause=syncPlayIcon;
- audio.onloadedmetadata=()=>{durEl.textContent=fmtTime(audio.duration)};
+ audio.onplay=()=>{syncPlayIcon();saveSnapshot(true)};
+ audio.onpause=()=>{syncPlayIcon();saveSnapshot(false)};
+ audio.onloadedmetadata=()=>{
+  const dur=audio.duration||0;
+  const cur=audio.currentTime||0;
+  updateProgressUI(cur,dur);
+  saveSnapshot();
+ };
  audio.ontimeupdate=()=>{
   if(seeking)return;
-  const dur=audio.duration||0,cur=audio.currentTime||0;
-  const pct=dur>0?Math.min(100,(cur/dur)*100):0;
-  fillEl.style.width=pct+'%';
-  thumbEl.style.left=pct+'%';
-  curEl.textContent=fmtTime(cur);
-  durEl.textContent=fmtTime(dur);
-  trackEl.setAttribute('aria-valuenow',Math.round(pct));
+  const dur=audio.duration||0;
+  const cur=audio.currentTime||0;
+  updateProgressUI(cur,dur);
+  if(Math.floor(cur*2)!==audio._lastSavedHalfSec){
+   audio._lastSavedHalfSec=Math.floor(cur*2);
+   saveSnapshot();
+  }
  };
- audio.onended=()=>loadTrack(idx+1,true);
+ audio.onended=()=>loadTrack(idx+1,true,0);
  audio.onerror=()=>{
   const tr=PLAYLIST[idx];
   if(tr)titleEl.textContent=tr.title+' · belum ada file audio';
   syncPlayIcon();
  };
 
- loadTrack(idx,false);
+ const elapsedSinceSave=saved.ts?Math.max(0,(Date.now()-saved.ts)/1000):0;
+ const shouldResume=!!saved.playing&&(saved.src===(PLAYLIST[idx]&&PLAYLIST[idx].src));
+ const resumeTime=shouldResume?(saved.time||0)+elapsedSinceSave:(saved.time||0);
+ loadTrack(idx,shouldResume,resumeTime);
+
+ // Simpan posisi tepat sebelum berpindah halaman atau tab disembunyikan
+ window.addEventListener('pagehide',()=>saveSnapshot(!audio.paused));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSnapshot(!audio.paused)});
+ document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href]');
+  if(!a)return;
+  const href=a.getAttribute('href')||'';
+  if(href.startsWith('/')&&!href.startsWith('//')&&a.target!=='_blank'){
+   saveSnapshot(!audio.paused);
+  }
+ });
 }
 
 const ADMIN_SVG=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>`;
