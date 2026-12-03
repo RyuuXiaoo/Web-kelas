@@ -5,7 +5,7 @@
 <div class="wrap">
 <section id="bph-sec"><div class="sec-head rvg"><div><h2><span class="hl">BPH</span> kelas</h2><p>Trio yang bikin kelas tetep jalan.</p></div></div><div class="bph rvg" id="pg"></div></section>
 <section><div class="sec-head rvg"><div><h2>Anak <span class="hl y">kelas</span></h2><p id="cnt"></p></div><a class="btn white sm" href="/anggota">Lihat semua</a></div><div class="grid rvg" id="ag"></div></section>
-<section><div class="sec-head rvg"><div><h2>Galeri <span class="hl b">kenangan</span></h2><p>Momen yang gak boleh di-skip.</p></div><a class="btn white sm" href="/kenangan">Lihat semua</a></div><div class="grid kenangan-3 rvg" id="mm"></div></section>
+<section><div class="sec-head rvg"><div><h2>Galeri <span class="hl b">kenangan</span></h2><p>Momen yang gak boleh di-skip.</p></div><a class="btn white sm" href="/kenangan">Lihat semua</a></div><div class="roll-wrap" id="mm-wrap"><div class="roll-track" id="mm"></div></div></section>
 </div></main><div id="ft"></div><script src="/assets/app.js"></script><script>
 const R={ketua:'Ketua',bendahara:'Bendahara',sekretaris:'Sekretaris'};
 boot('home',d=>{
@@ -18,6 +18,18 @@ boot('home',d=>{
  $('#bph-sec').hidden=!bphList.length;
  $('#pg').innerHTML=bphList.map(p=>`<div class="bcard"><div class="bimg">${pic(p,p.nama)}</div><div><span class="tag">${R[p.id]}</span><b>${esc(p.nama||'Belum diisi')}</b></div></div>`).join('');
  $('#cnt').textContent=d.anggota.length?d.anggota.length+' orang, 1 frekuensi.':'Belum ada anggota.';
- $('#ag').innerHTML=memberCards(d.anggota.slice(0,8));$('#mm').innerHTML=memCards(d.kenangan.slice(0,3));memBind($('#mm'));
+ $('#ag').innerHTML=memberCards(d.anggota.slice(0,8));
+ const items=d.kenangan.length?d.kenangan:[];
+ if(items.length){
+  const list=items.length<4?[...items,...items,...items,...items]:[...items,...items];
+  const cardHtml=k=>`<figure class="card zoom roll-item" data-s="${url(k)}" data-j="${esc(k.judul)}" data-c="${esc(k.caption)}"><div class="ph"><img class="roll-img" src="${url(k)}" alt="${esc(k.judul||k.caption||'Foto kenangan')}" loading="lazy"${ps(k)}></div><figcaption><b>${esc(k.judul)||'Kenangan'}</b><small>${esc(k.caption)||'&nbsp;'}</small></figcaption></figure>`;
+  $('#mm').innerHTML=list.map(cardHtml).join('');
+  memBind($('#mm'));
+ }else{
+  $('#mm').classList.remove('roll-track');
+  $('#mm').style.display='block';
+  $('#mm').style.width='100%';
+  $('#mm').innerHTML='<div class="note">Belum ada foto kenangan.</div>';
+ }
 });
 </script></body></html>
