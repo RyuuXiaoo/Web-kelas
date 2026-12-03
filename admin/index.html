@@ -4,6 +4,18 @@
 <div class="err" id="er"></div><button class="btn" id="go" style="width:100%">Masuk</button><p style="margin-top:16px;text-align:center"><a href="/">← Kembali ke website</a></p></div></div>
 <div class="admin" id="ad" hidden><div class="top"><h1>Dashboard admin</h1><div style="display:flex;gap:10px"><a class="btn white sm" href="/" target="_blank">Lihat website</a><button class="btn dark sm" id="out">Keluar</button></div></div>
 <div class="tabs" id="tabs"></div><div class="panel" id="pn">Memuat…</div></div><div class="toast" id="t"></div>
+<div id="pe" role="dialog" aria-modal="true" aria-label="Atur posisi foto">
+  <div class="pecard">
+    <h3>Atur posisi foto</h3>
+    <div class="hint">Klik & geser foto di kotak ini untuk mengatur posisi.</div>
+    <div class="pebox" id="pebox"><img id="peimg" alt=""></div>
+    <label class="zl">Zoom <input type="range" class="zr" id="pezoom" min="1" max="3" step="0.05" value="1"></label>
+    <div class="pebt">
+      <button type="button" class="btn white sm" id="pereset">Reset</button>
+      <button type="button" class="btn sm" id="pedone">Selesai</button>
+    </div>
+  </div>
+</div>
 <script src="/assets/app.js"></script><script>
 let tok=sessionStorage.tok||'',tab='info',D;
 const toast=m=>{t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)};
@@ -16,30 +28,96 @@ function start(){lg.hidden=true;ad.hidden=false;tabs.innerHTML=Object.keys(TABS)
 async function load(){try{D=await getData();draw()}catch(e){pn.innerHTML='<div class="note err">'+esc(e.message)+'</div>'}}
 async function run(btn,body,msg){btn.disabled=true;try{await api(body);toast(msg);await load()}catch(e){toast(e.message);btn.disabled=false}}
 const file=async el=>el&&el.files[0]?await resize(el.files[0],+el.dataset.max||900):undefined;
+const fileUI=(id,max,accept='image/*',multiple=false)=>`<div class="file-box"><label class="file-btn" for="fi_${id}">📁 Pilih File</label><input class="file-inp" type="file" id="fi_${id}" data-f="${id}" data-max="${max}" accept="${accept}"${multiple?' multiple':''}><span class="file-name" id="fn_${id}">Belum ada file</span></div>`;
+const bindFileNames=()=>pn.querySelectorAll('input[type="file"]').forEach(inp=>{const id=inp.dataset.f;const sp=pn.querySelector(`#fn_${id}`);if(!sp)return;inp.addEventListener('change',()=>{const fs=[...inp.files];sp.textContent=fs.length?(fs.length>1?fs.length+' file dipilih':fs[0].name):'Belum ada file'})});
 const q=(a,id)=>pn.querySelector(`[data-${a}="${id}"]`);
 const n0=(v,d)=>v===undefined||v===''||isNaN(+v)?d:+v,cl=v=>Math.max(0,Math.min(100,v));
 const ap=(i,s)=>{i.style.objectPosition=s.x+'% '+s.y+'%';i.style.transformOrigin=s.x+'% '+s.y+'%';i.style.transform='scale('+s.z+')'};
-const posUI=(id,o,n)=>`<div class="aph" data-p="${id}" data-px="${o.x??50}" data-py="${o.y??50}" data-pz="${o.z||1}">${pic(o,n)}</div><label class="zl">Zoom <input type="range" class="zr" min="1" max="3" step="0.05" value="${o.z||1}" data-z="${id}"></label><div class="hint">Geser foto untuk atur posisi</div>`;
-const pp=id=>{const s=q('p',id)._s;return{x:+s.x.toFixed(1),y:+s.y.toFixed(1),z:+s.z.toFixed(2)}};
-function ped(id,fi){const box=q('p',id),zr=q('z',id);if(!box)return;fi=fi||q('f',id);
- const s=box._s={x:n0(box.dataset.px,50),y:n0(box.dataset.py,50),z:n0(box.dataset.pz,1)};let d=null;
- box.onpointerdown=e=>{if(!box.querySelector('img'))return;d={px:e.clientX,py:e.clientY,x:s.x,y:s.y};box.setPointerCapture(e.pointerId);box.style.cursor='grabbing';e.preventDefault()};
- box.onpointermove=e=>{if(!d)return;const i=box.querySelector('img'),W=box.clientWidth,H=box.clientHeight,nw=i.naturalWidth||W,nh=i.naturalHeight||H,k=Math.max(W/nw,H/nh),ox=Math.max(s.z*(nw*k-W)+W*(s.z-1),24),oy=Math.max(s.z*(nh*k-H)+H*(s.z-1),24);s.x=cl(d.x-(e.clientX-d.px)/ox*100);s.y=cl(d.y-(e.clientY-d.py)/oy*100);ap(i,s)};
- box.onpointerup=box.onpointercancel=()=>{d=null;box.style.cursor=''};
- zr.oninput=()=>{s.z=+zr.value;const i=box.querySelector('img');i&&ap(i,s)};
- if(fi)fi.addEventListener('change',()=>{const f=fi.files[0];if(!f)return;s.x=s.y=50;s.z=1;zr.value=1;box.innerHTML='<img alt="">';const i=box.firstChild;i.src=URL.createObjectURL(f);ap(i,s)})}
+const posUI=(id,o,n)=>`<div class="aph" data-p="${id}" data-px="${o.x??50}" data-py="${o.y??50}" data-pz="${o.z||1}">${pic(o,n)}</div><div class="hint">Klik foto untuk atur posisi & zoom</div>`;
+const pp=id=>{const el=q('p',id);const s=(el&&el._s)||{x:50,y:50,z:1};return{x:+s.x.toFixed(1),y:+s.y.toFixed(1),z:+s.z.toFixed(2)}};
+
+let activeEdit=null;
+function openPosEditor(id){
+  const box=q('p',id);if(!box)return;
+  const img=box.querySelector('img');if(!img||!img.src)return toast('Pilih atau tampilkan foto dulu');
+  const s=box._s||(box._s={x:n0(box.dataset.px,50),y:n0(box.dataset.py,50),z:n0(box.dataset.pz,1)});
+  activeEdit={id,box,s,temp:{...s}};
+  peimg.src=img.src;
+  pezoom.value=s.z;
+  ap(peimg,activeEdit.temp);
+  pe.classList.add('on');
+}
+let peDrag=null;
+pebox.onpointerdown=e=>{
+  if(!activeEdit)return;
+  const t=activeEdit.temp;
+  peDrag={px:e.clientX,py:e.clientY,x:t.x,y:t.y};
+  pebox.setPointerCapture(e.pointerId);
+  pebox.classList.add('drag');
+  e.preventDefault();
+};
+pebox.onpointermove=e=>{
+  if(!peDrag||!activeEdit)return;
+  const W=pebox.clientWidth,H=pebox.clientHeight,nw=peimg.naturalWidth||W,nh=peimg.naturalHeight||H;
+  const z=activeEdit.temp.z||1;
+  const k=Math.max(W/nw,H/nh);
+  const ox=Math.max(z*(nw*k-W)+W*(z-1),24);
+  const oy=Math.max(z*(nh*k-H)+H*(z-1),24);
+  activeEdit.temp.x=cl(peDrag.x-(e.clientX-peDrag.px)/ox*100);
+  activeEdit.temp.y=cl(peDrag.y-(e.clientY-peDrag.py)/oy*100);
+  ap(peimg,activeEdit.temp);
+};
+pebox.onpointerup=pebox.onpointercancel=()=>{peDrag=null;pebox.classList.remove('drag')};
+pezoom.oninput=()=>{if(!activeEdit)return;activeEdit.temp.z=+pezoom.value;ap(peimg,activeEdit.temp)};
+pereset.onclick=()=>{if(!activeEdit)return;activeEdit.temp={x:50,y:50,z:1};pezoom.value=1;ap(peimg,activeEdit.temp)};
+pedone.onclick=()=>{
+  if(!activeEdit)return;
+  Object.assign(activeEdit.s,activeEdit.temp);
+  const cardImg=activeEdit.box.querySelector('img');
+  if(cardImg)ap(cardImg,activeEdit.s);
+  pe.classList.remove('on');
+  activeEdit=null;
+  toast('Posisi foto diperbarui (klik Simpan)');
+};
+pe.onclick=e=>{if(e.target===pe){pe.classList.remove('on');activeEdit=null}};
+
+function ped(id,fi){
+  const box=q('p',id);if(!box)return;fi=fi||q('f',id);
+  const s=box._s={x:n0(box.dataset.px,50),y:n0(box.dataset.py,50),z:n0(box.dataset.pz,1)};
+  const cardImg=box.querySelector('img');if(cardImg)ap(cardImg,s);
+  box.onclick=()=>openPosEditor(id);
+  if(fi)fi.addEventListener('change',()=>{
+    const f=fi.files[0];if(!f)return;
+    s.x=s.y=50;s.z=1;
+    box.innerHTML='<img alt="">';
+    const i=box.firstChild;i.src=URL.createObjectURL(f);ap(i,s);
+  });
+}
+
 function draw(){
  if(tab==='info'){const s=D.settings;pn.innerHTML=`<h2>Info kelas</h2><p>Tampil di halaman depan website.</p><label>Nama kelas</label><input type="text" id="ik" value="${esc(s.kelas)}"><label>Keterangan (angkatan / prodi)</label><input type="text" id="is" value="${esc(s.sub)}"><label>Kalimat sambutan</label><textarea id="ii" rows="3">${esc(s.intro)}</textarea><div style="margin-top:18px"><button class="btn sm" id="sv">Simpan info</button></div>`;
   sv.onclick=()=>run(sv,{action:'settings',kelas:ik.value,sub:is.value,intro:ii.value},'Info disimpan ✅')}
- if(tab==='bph'){pn.innerHTML=`<h2>BPH kelas</h2><p>Isi nama dan pilih foto tiap jabatan.</p><div class="agrid">`+D.pengurus.map(p=>`<div class="acard">${posUI(p.id,p,p.nama)}<b>${R[p.id]}</b><input type="text" placeholder="Nama" value="${esc(p.nama==='Belum diisi'?'':p.nama)}" data-n="${p.id}"><input type="file" accept="image/*" data-max="500" data-f="${p.id}"><button class="btn sm" data-s="${p.id}">Simpan</button></div>`).join('')+'</div>';
-  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'pengurus',id,nama:q('n',id).value,...pp(id),foto:await file(q('f',id))},R[id]+' disimpan ✅')});D.pengurus.forEach(p=>ped(p.id))}
- if(tab==='anggota'){pn.innerHTML=`<h2>Anggota kelas (${D.anggota.length})</h2><p>Tambah, ganti nama/foto/sosmed, atau hapus. Tanpa foto, tampil inisial. Sosmed boleh dikosongkan (isi username atau link).</p><div class="f addf"><div class="pw"><div class="aph" data-p="new"><div class="av" style="background:#c9bff0">+</div></div><label class="zl">Zoom <input type="range" class="zr" min="1" max="3" step="0.05" value="1" data-z="new"></label><div class="hint">Pilih foto lalu geser untuk atur posisi</div></div><div class="pf"><input type="text" id="an" placeholder="Nama anggota baru"><input type="text" id="aig" placeholder="Instagram (opsional)" autocapitalize="none"><input type="text" id="atk" placeholder="TikTok (opsional)" autocapitalize="none"><input type="file" id="af" accept="image/*" data-max="600"><div><button class="btn sm" id="aa">Tambah</button></div></div></div><div class="agrid">`+(D.anggota.map(a=>`<div class="acard">${posUI(a.id,a,a.nama)}<input type="text" value="${esc(a.nama)}" data-n="${a.id}"><input type="text" placeholder="Instagram (opsional)" value="${esc(a.ig)}" data-ig="${a.id}" autocapitalize="none"><input type="text" placeholder="TikTok (opsional)" value="${esc(a.tt)}" data-tk="${a.id}" autocapitalize="none"><input type="file" accept="image/*" data-max="600" data-f="${a.id}"><div class="bt"><button class="btn sm" data-s="${a.id}">Simpan</button><button class="del" data-d="${a.id}">Hapus</button></div></div>`).join('')||'<div class="note">Belum ada anggota.</div>')+'</div>';
-  aa.onclick=async()=>run(aa,{action:'addAnggota',nama:an.value,ig:aig.value,tt:atk.value,...pp('new'),foto:await file(af)},'Anggota ditambah ✅');ped('new',af);D.anggota.forEach(a=>ped(a.id));
+ if(tab==='bph'){
+  const bphItems=D.adminPengurus||D.pengurus;
+  pn.innerHTML=`<h2>BPH kelas</h2><p>Isi nama dan pilih foto tiap jabatan. Klik foto untuk mengatur posisi.</p><div class="agrid">`+bphItems.map(p=>`<div class="acard">${posUI(p.id,p,p.nama)}<b>${R[p.id]}</b><input type="text" placeholder="Nama" value="${esc(p.nama==='Belum diisi'?'':p.nama)}" data-n="${p.id}">${fileUI(p.id,500)}<div class="bt"><button class="btn sm" data-s="${p.id}">Simpan</button><button class="del" data-dbph="${p.id}">Hapus</button></div></div>`).join('')+'</div>';
+  bindFileNames();
+  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'pengurus',id,nama:q('n',id).value,...pp(id),foto:await file(q('f',id))},R[id]+' disimpan ✅')});
+  pn.querySelectorAll('[data-dbph]').forEach(b=>b.onclick=()=>confirm('Hapus data '+R[b.dataset.dbph]+' ini?')&&run(b,{action:'delPengurus',id:b.dataset.dbph},R[b.dataset.dbph]+' dihapus'));
+  bphItems.forEach(p=>ped(p.id));
+ }
+ if(tab==='anggota'){pn.innerHTML=`<h2>Anggota kelas (${D.anggota.length})</h2><p>Tambah, ganti nama/foto/sosmed, atau hapus. Tanpa foto, tampil inisial. Klik foto untuk atur posisi.</p><div class="f addf"><div class="pw"><div class="aph" data-p="new"><div class="av" style="background:#c9bff0">+</div></div><div class="hint">Klik foto untuk atur posisi</div></div><div class="pf"><input type="text" id="an" placeholder="Nama anggota baru"><input type="text" id="aig" placeholder="Instagram (opsional)" autocapitalize="none"><input type="text" id="atk" placeholder="TikTok (opsional)" autocapitalize="none">${fileUI('new_a',600)}<div><button class="btn sm" id="aa">Tambah</button></div></div></div><div class="agrid">`+(D.anggota.map(a=>`<div class="acard">${posUI(a.id,a,a.nama)}<input type="text" value="${esc(a.nama)}" data-n="${a.id}"><input type="text" placeholder="Instagram (opsional)" value="${esc(a.ig)}" data-ig="${a.id}" autocapitalize="none"><input type="text" placeholder="TikTok (opsional)" value="${esc(a.tt)}" data-tk="${a.id}" autocapitalize="none">${fileUI(a.id,600)}<div class="bt"><button class="btn sm" data-s="${a.id}">Simpan</button><button class="del" data-d="${a.id}">Hapus</button></div></div>`).join('')||'<div class="note">Belum ada anggota.</div>')+'</div>';
+  bindFileNames();
+  const afEl=pn.querySelector('#fi_new_a');
+  aa.onclick=async()=>run(aa,{action:'addAnggota',nama:an.value,ig:aig.value,tt:atk.value,...pp('new'),foto:await file(afEl)},'Anggota ditambah ✅');
+  ped('new',afEl);D.anggota.forEach(a=>ped(a.id));
   pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'editAnggota',id,nama:q('n',id).value,ig:q('ig',id).value,tt:q('tk',id).value,...pp(id),foto:await file(q('f',id))},'Perubahan disimpan ✅')});
   pn.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Hapus anggota ini?')&&run(b,{action:'del',id:b.dataset.d},'Anggota dihapus'))}
- if(tab==='kenangan'){pn.innerHTML=`<h2>Foto kenangan (${D.kenangan.length})</h2><p>Upload foto baru, atau edit judul, deskripsi, dan foto yang sudah ada.</p><div class="f"><input type="text" id="mj" placeholder="Judul (opsional)"><input type="text" id="mc" placeholder="Deskripsi (opsional)"><input type="file" id="mf" accept="image/*" multiple><button class="btn sm" id="ma">Unggah</button></div><div class="agrid">`+(D.kenangan.map(k=>`<div class="acard"><div class="aph">${pic(k,k.judul)}</div><input type="text" placeholder="Judul" value="${esc(k.judul)}" data-j="${k.id}"><textarea rows="2" placeholder="Deskripsi" data-c="${k.id}">${esc(k.caption)}</textarea><input type="file" accept="image/*" data-max="1100" data-f="${k.id}"><div class="bt"><button class="btn sm" data-s="${k.id}">Simpan</button><button class="del" data-d="${k.id}">Hapus</button></div></div>`).join('')||'<div class="note">Belum ada foto kenangan.</div>')+'</div>';
-  ma.onclick=async()=>{const fs=[...mf.files];if(!fs.length)return toast('Pilih foto dulu');ma.disabled=true;let n=0;try{for(const f of fs){ma.textContent='Upload '+(++n)+'/'+fs.length;await api({action:'addKenangan',judul:mj.value,caption:mc.value,foto:await resize(f,1100)})}toast(fs.length+' foto terupload ✅')}catch(e){toast(e.message)}await load()};
-  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'editKenangan',id,judul:q('j',id).value,caption:q('c',id).value,foto:await file(q('f',id))},'Perubahan disimpan ✅')});
+ if(tab==='kenangan'){pn.innerHTML=`<h2>Foto kenangan (${D.kenangan.length})</h2><p>Upload foto baru, atau edit judul, deskripsi, dan foto yang sudah ada. Klik foto untuk atur posisi.</p><div class="f"><input type="text" id="mj" placeholder="Judul (opsional)"><input type="text" id="mc" placeholder="Deskripsi (opsional)">${fileUI('new_k',1100,'image/*',true)}<button class="btn sm" id="ma">Unggah</button></div><div class="agrid">`+(D.kenangan.map(k=>`<div class="acard">${posUI(k.id,k,k.judul)}<input type="text" placeholder="Judul" value="${esc(k.judul)}" data-j="${k.id}"><textarea rows="2" placeholder="Deskripsi" data-c="${k.id}">${esc(k.caption)}</textarea>${fileUI(k.id,1100)}<div class="bt"><button class="btn sm" data-s="${k.id}">Simpan</button><button class="del" data-d="${k.id}">Hapus</button></div></div>`).join('')||'<div class="note">Belum ada foto kenangan.</div>')+'</div>';
+  bindFileNames();
+  const mfEl=pn.querySelector('#fi_new_k');
+  ma.onclick=async()=>{const fs=[...mfEl.files];if(!fs.length)return toast('Pilih foto dulu');ma.disabled=true;let n=0;try{for(const f of fs){ma.textContent='Upload '+(++n)+'/'+fs.length;await api({action:'addKenangan',judul:mj.value,caption:mc.value,foto:await resize(f,1100)})}toast(fs.length+' foto terupload ✅')}catch(e){toast(e.message)}await load()};
+  D.kenangan.forEach(k=>ped(k.id));
+  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'editKenangan',id,judul:q('j',id).value,caption:q('c',id).value,...pp(id),foto:await file(q('f',id))},'Perubahan disimpan ✅')});
   pn.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Hapus foto ini?')&&run(b,{action:'del',id:b.dataset.d},'Foto dihapus'))}
 }
 if(tok)start();
