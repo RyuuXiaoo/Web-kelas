@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/style.css"><title>Admin</title><meta name="robots" content="noindex"></head><body>
+<div class="login" id="lg"><div class="box"><h1>Masuk admin</h1><p style="color:var(--mute)">Khusus pengelola website kelas.</p>
+<label for="u">Username</label><input type="text" id="u" autocomplete="username"><label for="p">Password</label><input type="password" id="p" autocomplete="current-password">
+<div class="err" id="er"></div><button class="btn" id="go" style="width:100%">Masuk</button><p style="margin-top:14px;text-align:center"><a href="/">← Kembali ke website</a></p></div></div>
+<div class="admin" id="ad" hidden><div class="top"><h1>Kelola website</h1><div><a class="btn ghost sm" href="/" target="_blank">Lihat website</a> <button class="btn sm" id="out">Keluar</button></div></div>
+<div class="tabs" id="tabs"></div><div class="panel" id="pn">Memuat…</div></div><div class="toast" id="t"></div>
+<script src="/assets/app.js"></script><script>
+let tok=sessionStorage.tok||'',tab='info',D;
+const toast=m=>{t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
+async function api(b){const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json','x-token':tok},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok){if(r.status===401&&b.action!=='login')logout();throw new Error(j.error||'Terjadi kesalahan')}return j}
+function logout(){delete sessionStorage.tok;location.reload()}
+async function login(){go.disabled=true;er.textContent='';try{tok=(await api({action:'login',user:u.value.trim(),pass:p.value})).token;sessionStorage.tok=tok;start()}catch(e){er.textContent=e.message}go.disabled=false}
+go.onclick=login;[u,p].forEach(e=>e.onkeydown=v=>v.key==='Enter'&&login());out.onclick=logout;
+const TABS={info:'Info kelas',pengurus:'Pengurus',anggota:'Anggota',kenangan:'Kenangan'},R={ketua:'Ketua kelas',bendahara:'Bendahara',sekretaris:'Sekretaris'};
+function start(){lg.hidden=true;ad.hidden=false;tabs.innerHTML=Object.keys(TABS).map(k=>`<button data-t="${k}" class="${k===tab?'on':''}">${TABS[k]}</button>`).join('');tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;start()});load()}
+async function load(){try{D=await getData();draw()}catch(e){pn.innerHTML='<div class="note err">'+esc(e.message)+'</div>'}}
+async function run(btn,body,msg){btn.disabled=true;try{await api(body);toast(msg);await load()}catch(e){toast(e.message);btn.disabled=false}}
+const file=async el=>el.files[0]?await resize(el.files[0],+el.dataset.max||900):undefined;
+function draw(){
+ if(tab==='info'){const s=D.settings;pn.innerHTML=`<h2>Info kelas</h2><p>Tampil di halaman depan website.</p><label>Nama kelas</label><input type="text" id="ik" value="${esc(s.kelas)}"><label>Keterangan (angkatan / prodi)</label><input type="text" id="is" value="${esc(s.sub)}"><label>Kalimat sambutan</label><textarea id="ii" rows="3">${esc(s.intro)}</textarea><div class="f" style="margin-top:16px"><button class="btn sm" id="sv">Simpan info</button></div>`;
+  sv.onclick=()=>run(sv,{action:'settings',kelas:ik.value,sub:is.value,intro:ii.value},'Info disimpan')}
+ if(tab==='pengurus'){pn.innerHTML=`<h2>Pengurus kelas</h2><p>Isi nama dan pilih foto untuk setiap jabatan.</p>`+D.pengurus.map(p=>`<div class="row"><div class="thumb">${pic(p,p.nama)}</div><div style="flex:1;min-width:150px"><small>${R[p.id]}</small><input type="text" value="${esc(p.nama==='Belum diisi'?'':p.nama)}" placeholder="Nama" data-n="${p.id}"></div><input type="file" accept="image/*" data-f="${p.id}"><button class="btn sm" data-s="${p.id}">Simpan</button></div>`).join('');
+  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'pengurus',id,nama:pn.querySelector(`[data-n="${id}"]`).value,foto:await file(pn.querySelector(`[data-f="${id}"]`))},R[id]+' disimpan')})}
+ if(tab==='anggota'){pn.innerHTML=`<h2>Anggota kelas (${D.anggota.length})</h2><p>Foto otomatis dikecilkan. Tanpa foto, tampil inisial nama.</p><div class="f"><input type="text" id="an" placeholder="Nama anggota baru"><input type="file" id="af" accept="image/*" data-max="600"><button class="btn sm" id="aa">Tambah</button></div>`+(D.anggota.map(a=>`<div class="row"><div class="thumb">${pic(a,a.nama)}</div><input type="text" value="${esc(a.nama)}" data-n="${a.id}"><input type="file" accept="image/*" data-max="600" data-f="${a.id}"><button class="btn sm" data-s="${a.id}">Simpan</button><button class="del" data-d="${a.id}">Hapus</button></div>`).join('')||'<div class="note">Belum ada anggota.</div>');
+  aa.onclick=async()=>run(aa,{action:'addAnggota',nama:an.value,foto:await file(af)},'Anggota ditambah');
+  pn.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const id=b.dataset.s;run(b,{action:'editAnggota',id,nama:pn.querySelector(`[data-n="${id}"]`).value,foto:await file(pn.querySelector(`[data-f="${id}"]`))},'Perubahan disimpan')});
+  pn.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Hapus anggota ini?')&&run(b,{action:'del',id:b.dataset.d},'Anggota dihapus'))}
+ if(tab==='kenangan'){pn.innerHTML=`<h2>Foto kenangan (${D.kenangan.length})</h2><p>Pilih beberapa foto sekaligus bila perlu. Keterangan berlaku untuk semua foto yang dipilih.</p><div class="f"><input type="text" id="mc" placeholder="Keterangan (opsional)"><input type="file" id="mf" accept="image/*" multiple><button class="btn sm" id="ma">Unggah</button></div>`+(D.kenangan.map(k=>`<div class="row"><div class="thumb">${pic(k,k.caption)}</div><span style="flex:1">${esc(k.caption)||'<small>Tanpa keterangan</small>'}</span><button class="del" data-d="${k.id}">Hapus</button></div>`).join('')||'<div class="note">Belum ada foto kenangan.</div>');
+  ma.onclick=async()=>{const fs=[...mf.files];if(!fs.length)return toast('Pilih foto dulu');ma.disabled=true;let n=0;try{for(const f of fs){ma.textContent='Mengunggah '+(++n)+'/'+fs.length;await api({action:'addKenangan',caption:mc.value,foto:await resize(f,1100)})}toast(fs.length+' foto diunggah')}catch(e){toast(e.message)}await load()};
+  pn.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>confirm('Hapus foto ini?')&&run(b,{action:'del',id:b.dataset.d},'Foto dihapus'))}
+}
+if(tok)start();
+</script></body></html>
