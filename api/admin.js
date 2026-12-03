@@ -27,7 +27,7 @@ module.exports = async (req, res) => {
       case 'addAnggota': case 'addKenangan': {
         const id = crypto.randomUUID(), k = b.action === 'addAnggota';
         const s = { type: k ? 'anggota' : 'kenangan', createdAt: Date.now() };
-        if (k) { s.nama = txt(b.nama); if (!s.nama) throw new Error('Nama wajib diisi'); } else s.caption = txt(b.caption, 120);
+        if (k) { s.nama = txt(b.nama); if (!s.nama) throw new Error('Nama wajib diisi'); } else { s.judul = txt(b.judul, 60); s.caption = txt(b.caption, 300); }
         if (b.foto) Object.assign(s, await photo(id, b.foto)); else if (!k) throw new Error('Foto wajib dipilih');
         await it.insertOne({ _id: id, ...s }); break;
       }
@@ -36,6 +36,11 @@ module.exports = async (req, res) => {
         if (!s.nama) throw new Error('Nama wajib diisi');
         if (b.foto) Object.assign(s, await photo(String(b.id), b.foto));
         await it.updateOne({ _id: String(b.id), type: 'anggota' }, { $set: s }); break;
+      }
+      case 'editKenangan': {
+        const s = { judul: txt(b.judul, 60), caption: txt(b.caption, 300) };
+        if (b.foto) Object.assign(s, await photo(String(b.id), b.foto));
+        await it.updateOne({ _id: String(b.id), type: 'kenangan' }, { $set: s }); break;
       }
       case 'del':
         await it.deleteOne({ _id: String(b.id), type: { $in: ['anggota', 'kenangan'] } });

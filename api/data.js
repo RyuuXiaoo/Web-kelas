@@ -3,7 +3,7 @@ module.exports = async (req, res) => {
   try {
     const d = await db();
     const items = await d.collection('items').find({}).toArray();
-    const m = i => ({ id: i._id, nama: i.nama, caption: i.caption || '', foto: !!i.foto, v: i.v || 0 });
+    const m = i => ({ id: i._id, nama: i.nama, judul: i.judul || '', caption: i.caption || '', foto: !!i.foto, v: i.v || 0 });
     const st = items.find(i => i._id === 'settings') || {};
     res.setHeader('Cache-Control', 'no-store');
     res.json({
