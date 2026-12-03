@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const db = require('../lib/db');
-const U = process.env.ADMIN_USER || 'akasrunica', P = process.env.ADMIN_PASS || 'akasrunica';
+const U = process.env.ADMIN_USER || 'aksarunica', P = process.env.ADMIN_PASS || 'aksarunuca';
 const TOKEN = crypto.createHash('sha256').update(U + ':' + P + ':' + (process.env.ADMIN_SECRET || 'kelas')).digest('hex');
 const txt = (s, n = 80) => String(s || '').trim().slice(0, n);
 module.exports = async (req, res) => {
