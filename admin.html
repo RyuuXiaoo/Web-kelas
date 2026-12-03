@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<div class="login" id="lg"><div class="box"><h1>Masuk admin</h1><p style="color:var(--mute)">Khusus pengelola website kelas.</p>
+<label for="u">Username</label><input type="text" id="u" autocomplete="username">
+<label for="p">Password</label><input type="password" id="p" autocomplete="current-password">
+<div class="err" id="er"></div><button class="btn" id="go" style="width:100%;margin-top:6px">Masuk</button>
+<p style="margin-top:16px;text-align:center"><a href="index.html">← Kembali ke website</a></p></div></div>
+<div class="admin" id="ad" hidden>
+<div class="top"><h1 style="font-size:2rem">Kelola website</h1><div><a class="btn ghost sm" href="index.html" target="_blank">Lihat website</a> <button class="btn sm" id="out">Keluar</button></div></div>
+<div class="panel"><h2>Info kelas</h2><label for="kn">Nama kelas</label><input type="text" id="kn"><label for="ks">Keterangan (angkatan / prodi)</label><input type="text" id="ks"><label for="ki">Kalimat sambutan</label><input type="text" id="ki"><div class="f"><button class="btn sm" id="si">Simpan info</button></div></div>
+<div class="panel"><h2>Pengurus kelas</h2><p>Isi nama dan pilih foto untuk setiap jabatan.</p><div id="pp"></div></div>
+<div class="panel"><h2>Anggota kelas</h2><p>Foto otomatis dikecilkan agar ringan. Tanpa foto, tampil inisial nama.</p>
+<div class="f"><input type="text" id="an" placeholder="Nama anggota"><input type="file" id="af" accept="image/*"><button class="btn sm" id="aa">Tambah anggota</button></div><div id="al" style="margin-top:14px"></div></div>
+<div class="panel"><h2>Foto kenangan</h2><p>Foto ini tampil di halaman depan. Pilih beberapa foto sekaligus bila perlu.</p>
+<div class="f"><input type="text" id="mc" placeholder="Keterangan (opsional)"><input type="file" id="mf" accept="image/*" multiple><button class="btn sm" id="ma">Tambah foto</button></div><div id="ml" style="margin-top:14px"></div></div>
+</div><div class="toast" id="t"></div>
+<script src="common.js"></script><script>
+const USER='akasrunica',PASS='akasrunica';let d=load();
+const $=id=>document.getElementById(id);
+function toast(m){t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
+function show(){lg.hidden=true;ad.hidden=false;render()}
+if(sessionStorage.getItem('adm')==='1')show();
+function login(){if(u.value.trim()===USER&&p.value===PASS){sessionStorage.setItem('adm','1');show()}else er.textContent='Username atau password salah. Coba lagi.'}
+go.onclick=login;[u,p].forEach(e=>e.onkeydown=ev=>ev.key==='Enter'&&login());
+out.onclick=()=>{sessionStorage.removeItem('adm');location.reload()};
+const R={ketua:'Ketua kelas',bendahara:'Bendahara',sekretaris:'Sekretaris'};
+function render(){
+ kn.value=d.kelas;ks.value=d.sub;ki.value=d.intro;
+ pp.innerHTML=Object.keys(R).map(k=>`<div class="row"><div class="thumb">${img(d.pengurus[k].foto,d.pengurus[k].nama)}</div><div style="flex:1;min-width:150px"><small>${R[k]}</small><input type="text" data-n="${k}" value="${esc(d.pengurus[k].nama)}"></div><input type="file" accept="image/*" data-f="${k}"><button class="btn sm" data-s="${k}">Simpan</button></div>`).join('');
+ pp.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const k=b.dataset.s,f=pp.querySelector(`[data-f="${k}"]`).files[0];d.pengurus[k].nama=pp.querySelector(`[data-n="${k}"]`).value.trim()||R[k];if(f)d.pengurus[k].foto=await resize(f);if(save(d)){toast(R[k]+' disimpan');render()}});
+ al.innerHTML=d.anggota.length?d.anggota.map((a,i)=>`<div class="row"><div class="thumb">${img(a.foto,a.nama)}</div><strong style="flex:1">${esc(a.nama)}</strong><button class="del" data-a="${i}">Hapus</button></div>`).join(''):'<div class="empty-note">Belum ada anggota.</div>';
+ al.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(confirm('Hapus anggota ini?')){d.anggota.splice(b.dataset.a,1);save(d);render()}});
+ ml.innerHTML=d.kenangan.length?d.kenangan.map((k,i)=>`<div class="row"><div class="thumb"><img src="${k.foto}" alt=""></div><span style="flex:1">${esc(k.caption)||'<small>Tanpa keterangan</small>'}</span><button class="del" data-m="${i}">Hapus</button></div>`).join(''):'<div class="empty-note">Belum ada foto kenangan.</div>';
+ ml.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(confirm('Hapus foto ini?')){d.kenangan.splice(b.dataset.m,1);save(d);render()}});
+}
+si.onclick=()=>{d.kelas=kn.value.trim()||'Kelas Kita';d.sub=ks.value.trim();d.intro=ki.value.trim();if(save(d))toast('Info disimpan')};
+aa.onclick=async()=>{const n=an.value.trim();if(!n)return toast('Isi nama dulu');const f=af.files[0];d.anggota.push({nama:n,foto:f?await resize(f,500):''});if(save(d)){an.value='';af.value='';toast('Anggota ditambah');render()}else d.anggota.pop()};
+ma.onclick=async()=>{const fs=[...mf.files];if(!fs.length)return toast('Pilih foto dulu');const c=mc.value.trim(),before=d.kenangan.length;for(const f of fs)d.kenangan.push({foto:await resize(f,1000),caption:c});if(save(d)){mc.value='';mf.value='';toast(fs.length+' foto ditambah');render()}else d.kenangan.length=before};
+</script></body></html>

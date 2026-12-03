@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kelas Kita</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><b id="nb">Kelas Kita</b><div><a href="#pengurus">Pengurus</a><a href="#anggota">Anggota</a><a href="#kenangan">Kenangan</a></div></nav>
+<header class="hero"><div><h1 id="h1"></h1><p id="intro"></p><a class="btn" href="#kenangan">Lihat kenangan</a> <a class="btn ghost" href="#anggota">Kenalan dulu</a></div><div class="stage" id="stage"></div></header>
+<section id="pengurus"><div class="head"><h2>Pengurus kelas</h2><p>Tiga orang yang menjaga kelas tetap jalan.</p></div><div class="pengurus" id="pg"></div></section>
+<section id="anggota"><div class="head"><h2>Anggota kelas</h2><p id="cnt"></p></div><div class="grid" id="ag"></div></section>
+<section id="kenangan"><div class="head"><h2>Foto kenangan</h2><p>Klik foto untuk memperbesar.</p></div><div class="mem" id="mm"></div></section>
+<footer>© <span id="yr"></span> <span id="ft"></span> · <a href="admin.html">Admin</a></footer>
+<div id="lb"><div><img id="lbi" alt=""><p id="lbp"></p></div></div>
+<script src="common.js"></script><script>
+const d=load();document.title=d.kelas;
+nb.textContent=d.kelas;ft.textContent=d.kelas;yr.textContent=new Date().getFullYear();
+const w=d.kelas.trim().split(' ');h1.innerHTML=esc(w.slice(0,-1).join(' '))+(w.length>1?' ':'')+'<span>'+esc(w.slice(-1)[0])+'</span>';
+intro.textContent=d.intro;
+const slides=d.kenangan.length?d.kenangan.map(k=>({src:k.foto,cap:k.caption})):[{src:'',cap:d.sub}];
+stage.innerHTML=slides.map((s,i)=>`<figure class="pol slide ${s.src?'':'empty'} ${i?'':'on'}"><div class="ph">${s.src?`<img src="${s.src}" alt="${esc(s.cap)}">`:'<span>Foto kenangan akan tampil di sini.<br>Tambahkan lewat halaman admin.</span>'}</div><figcaption>${esc(s.cap||d.sub)}</figcaption></figure>`).join('');
+let n=0;const el=[...stage.children];if(el.length>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{el[n].classList.remove('on');n=(n+1)%el.length;el[n].classList.add('on')},3800);
+const R={ketua:'Ketua kelas',bendahara:'Bendahara',sekretaris:'Sekretaris'};
+pg.innerHTML=Object.keys(R).map(k=>{const p=d.pengurus[k];return `<figure class="pol"><div class="ph">${img(p.foto,p.nama)}</div><figcaption><span class="tag">${R[k]}</span><h3>${esc(p.nama)}</h3></figcaption></figure>`}).join('');
+cnt.textContent=d.anggota.length?d.anggota.length+' orang di kelas ini.':'';
+ag.innerHTML=d.anggota.length?d.anggota.map(a=>`<figure class="pol"><div class="ph">${img(a.foto,a.nama)}</div><figcaption>${esc(a.nama)}</figcaption></figure>`).join(''):'<div class="empty-note" style="grid-column:1/-1">Belum ada anggota. Tambahkan lewat halaman admin.</div>';
+mm.innerHTML=d.kenangan.length?d.kenangan.map(k=>`<figure class="pol" data-s="${k.foto.length<2e6?'':''}"><div class="ph"><img src="${k.foto}" alt="${esc(k.caption)}" loading="lazy"></div>${k.caption?`<figcaption>${esc(k.caption)}</figcaption>`:'<div style="height:12px"></div>'}</figure>`).join(''):'<div class="empty-note">Belum ada foto kenangan.</div>';
+mm.querySelectorAll('figure').forEach(f=>f.onclick=()=>{lbi.src=f.querySelector('img').src;lbp.textContent=f.querySelector('figcaption')?.textContent||'';lb.classList.add('on')});
+lb.onclick=()=>lb.classList.remove('on');addEventListener('keydown',e=>e.key==='Escape'&&lb.classList.remove('on'));
+</script></body></html>
