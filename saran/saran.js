@@ -7,7 +7,11 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 }
 });
 
-const ADMIN_EMAIL = process.env.ADMIN_SARAN_EMAIL || process.env.ADMIN_REPORT_EMAIL || 'alfatharraby5@gmail.com';
+const WEBHOOK_MAIL_URL = 'https://script.google.com/macros/s/AKfycbymVv6P5EPuRzfF7WQSe3KGIgBq6VXrIbjdUma2Tbm_SMHBGcyPbf8M8flnjEwX5031/exec';
+const WEBHOOK_MAIL_SECRET = 'GANTI_DENGAN_RAHASIA_BEBAS_123';
+const WEBHOOK_SENDER_NAME = 'Cs-Xs-Pedia';
+const CHIBI_MASCOT_URL = 'https://files.catbox.moe/yj7q62.png';
+const ADMIN_EMAIL = 'alfatharraby5@gmail.com';
 const ALLOWED_SUBJECTS = ['Saran dan kritik', 'Request untuk masukan lagu/foto'];
 
 function esc(s) {
@@ -53,6 +57,12 @@ async function sendEmail({ subject, pesan, pengirim, file }) {
     pesan
   ].filter(Boolean).join('\n');
 
+  const attachmentMeta = file ? {
+    filename: file.originalname || 'lampiran',
+    mimetype: file.mimetype || 'application/octet-stream',
+    base64: file.buffer.toString('base64')
+  } : null;
+
   const htmlBody = `
     <div style="font-family:'Trebuchet MS','Segoe UI',Arial,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;border:3px solid #16102b;box-shadow:6px 6px 0 #16102b;border-radius:16px;overflow:hidden;">
       <div style="background:#c6ff3d;border-bottom:3px solid #16102b;padding:14px 18px;">
@@ -60,73 +70,67 @@ async function sendEmail({ subject, pesan, pengirim, file }) {
         <div style="font-size:19px;font-weight:900;color:#16102b;margin-top:6px;">${esc(subject)}</div>
       </div>
       <div style="padding:18px;color:#16102b;font-size:14px;line-height:1.6;">
-        <div style="background:#f3efff;border:2px solid #16102b;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;">
-          <div><b>Email Admin Tujuan:</b> ${esc(ADMIN_EMAIL)}</div>
-          ${pengirim ? `<div><b>Pengirim:</b> ${esc(pengirim)}</div>` : ''}
-          <div><b>Waktu Kirim:</b> ${esc(waktu)}</div>
-        </div>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:12px;">
+          <tr>
+            <td valign="top" style="padding-right:10px;">
+              <div style="background:#f3efff;border:2px solid #16102b;border-radius:10px;padding:10px 12px;font-size:13px;">
+                <div><b>Email Admin Tujuan:</b> ${esc(ADMIN_EMAIL)}</div>
+                ${pengirim ? `<div><b>Pengirim:</b> ${esc(pengirim)}</div>` : ''}
+                <div><b>Waktu Kirim:</b> ${esc(waktu)}</div>
+              </div>
+            </td>
+            <td valign="top" align="center" width="76">
+              <img src="${esc(CHIBI_MASCOT_URL)}" alt="Mascot" width="68" height="68" style="display:block;width:68px;height:68px;object-fit:cover;border-radius:10px;border:2px solid #16102b;" />
+            </td>
+          </tr>
+        </table>
         <div style="font-weight:700;margin-bottom:6px;">Isi Pesan:</div>
         <div style="white-space:pre-line;background:#fff;border:2px solid #16102b;border-radius:10px;padding:12px;">${esc(pesan)}</div>
         ${file ? `<div style="margin-top:12px;font-size:12px;color:#5f5877;">Lampiran media: <b>${esc(file.originalname || 'media')}</b> (${Math.max(1, Math.round(file.size / 1024))} KB)</div>` : ''}
       </div>
     </div>`;
 
-  const webhookUrl = String(process.env.WEBHOOK_MAIL_URL || '').trim();
-  const secret = process.env.WEBHOOK_MAIL_SECRET || '';
-  if (webhookUrl) {
-    const payload = {
-      secret, token: secret, key: secret,
-      to: ADMIN_EMAIL,
-      email: ADMIN_EMAIL,
-      subject: `[Kotak Saran] ${subject}`,
-      html: htmlBody,
-      text: textBody,
-      senderName: process.env.WEBHOOK_SENDER_NAME || 'Aksarunica',
-      attachment: file ? {
-        filename: file.originalname || 'lampiran',
-        mimetype: file.mimetype || 'application/octet-stream',
-        base64: file.buffer.toString('base64')
-      } : null
-    };
-    const resp = await axios.post(webhookUrl, payload, {
-      timeout: 15000,
+  const webhookUrl = String(process.env.WEBHOOK_MAIL_URL || WEBHOOK_MAIL_URL).trim();
+  const secret = String(process.env.WEBHOOK_MAIL_SECRET || WEBHOOK_MAIL_SECRET);
+  const senderName = String(process.env.WEBHOOK_SENDER_NAME || WEBHOOK_SENDER_NAME);
+
+  const payload = {
+    secret,
+    token: secret,
+    key: secret,
+    to: ADMIN_EMAIL,
+    email: ADMIN_EMAIL,
+    subject: `[Kotak Saran] ${subject}`,
+    html: htmlBody,
+    text: textBody,
+    senderName,
+    chibiUrl: CHIBI_MASCOT_URL,
+    chibi_url: CHIBI_MASCOT_URL,
+    avatarUrl: CHIBI_MASCOT_URL,
+    attachment: attachmentMeta
+  };
+
+  let resp;
+  try {
+    resp = await axios.post(webhookUrl, payload, {
+      timeout: 20000,
       headers: {
         'Content-Type': 'application/json',
         ...(secret ? { 'x-webhook-secret': secret, Authorization: `Bearer ${secret}` } : {})
       }
     });
-    if (resp && resp.data && typeof resp.data === 'object' && resp.data.success === false) {
-      throw new Error(resp.data.message || 'Webhook gagal mengirim email');
-    }
-    return;
+  } catch (axErr) {
+    const status = axErr?.response?.status;
+    const rawData = axErr?.response?.data;
+    const detail = typeof rawData === 'string'
+      ? rawData.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)
+      : (rawData?.message || rawData?.error || axErr?.message || 'Gagal menghubungi webhook');
+    throw new Error(status ? `Webhook HTTP ${status}: ${detail}` : `Webhook error: ${detail}`);
   }
 
-  const smtpUser = process.env.EMAIL_USER || process.env.GMAIL_USER;
-  const smtpPass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
-  if (!smtpUser || !smtpPass) {
-    throw new Error('Konfigurasi email belum diatur (isi EMAIL_USER & EMAIL_PASS atau WEBHOOK_MAIL_URL)');
+  if (resp && resp.data && typeof resp.data === 'object' && resp.data.success === false) {
+    throw new Error(resp.data.message || resp.data.error || 'Webhook mengembalikan success:false');
   }
-
-  const transporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 587,
-    secure: false,
-    requireTLS: true,
-    auth: { user: smtpUser, pass: smtpPass }
-  });
-
-  await transporter.sendMail({
-    from: `"Kotak Saran Kelas" <${smtpUser}>`,
-    to: ADMIN_EMAIL,
-    subject: `[Kotak Saran] ${subject}`,
-    text: textBody,
-    html: htmlBody,
-    attachments: file ? [{
-      filename: file.originalname || 'lampiran',
-      content: file.buffer,
-      contentType: file.mimetype || undefined
-    }] : []
-  });
 }
 
 module.exports = async (req, res) => {
