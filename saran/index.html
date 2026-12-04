@@ -25,7 +25,7 @@
     <label for="saranPesan">Isi pesan</label>
     <textarea id="saranPesan" name="pesan" rows="5" placeholder="Tulis saran, kritik, atau request lagu/foto di sini..." required></textarea>
 
-    <label for="fi_saran_media">Foto atau media (opsional, maks 5 MB)</label>
+    <label for="fi_saran_media">Foto atau media (opsional, maks 4 MB)</label>
     <div class="file-box">
       <label class="file-btn" for="fi_saran_media">📁 Pilih File</label>
       <input class="file-inp" type="file" id="fi_saran_media" name="media" accept="image/*,audio/*">
@@ -56,10 +56,10 @@ boot('saran',d=>{
     const f=fi.files&&fi.files[0];
     errEl.textContent='';
     if(!f){fn.textContent='Tidak ada file yang dipilih';return}
-    if(f.size>5*1024*1024){
+    if(f.size>4*1024*1024){
       fi.value='';
       fn.textContent='Tidak ada file yang dipilih';
-      errEl.textContent='Ukuran foto atau media maksimal 5 MB.';
+      errEl.textContent='Ukuran foto atau media maksimal 4 MB.';
       return;
     }
     fn.textContent=f.name;
@@ -75,7 +75,7 @@ boot('saran',d=>{
 
     if(!subject)return errEl.textContent='Silakan pilih subjek terlebih dahulu.';
     if(!pesan)return errEl.textContent='Silakan isi pesan terlebih dahulu.';
-    if(f&&f.size>5*1024*1024)return errEl.textContent='Ukuran foto atau media maksimal 5 MB.';
+    if(f&&f.size>4*1024*1024)return errEl.textContent='Ukuran foto atau media maksimal 4 MB.';
 
     btn.disabled=true;
     const origTxt=btn.textContent;
@@ -89,7 +89,8 @@ boot('saran',d=>{
 
       const r=await fetch('/api/saran',{method:'POST',body:fd});
       const j=await r.json().catch(()=>({}));
-      if(!r.ok)throw new Error(j.error||'Gagal mengirim pesan ke Gmail admin');
+      if(r.status===413)throw new Error('File terlalu besar, maksimal 4 MB.');
+      if(!r.ok)throw new Error(j.error||('Gagal mengirim pesan ke Gmail admin (kode '+r.status+')'));
 
       form.reset();
       fn.textContent='Tidak ada file yang dipilih';
