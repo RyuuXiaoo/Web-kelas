@@ -2,16 +2,16 @@ const multer = require('multer');
 const nodemailer = require('nodemailer');
 const axios = require('axios');
 
+// Vercel membatasi body request 4.5 MB, jadi batas file dibuat 4 MB
+const MAX_FILE = 4 * 1024 * 1024;
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }
+  limits: { fileSize: MAX_FILE }
 });
 
-const WEBHOOK_MAIL_URL = 'https://script.google.com/macros/s/AKfycbymVv6P5EPuRzfF7WQSe3KGIgBq6VXrIbjdUma2Tbm_SMHBGcyPbf8M8flnjEwX5031/exec';
-const WEBHOOK_MAIL_SECRET = 'GANTI_DENGAN_RAHASIA_BEBAS_123';
-const WEBHOOK_SENDER_NAME = 'Cs-Xs-Pedia';
-const CHIBI_MASCOT_URL = 'https://files.catbox.moe/yj7q62.png';
-const ADMIN_EMAIL = 'alfatharraby5@gmail.com';
+// Semua rahasia diambil dari Environment Variables Vercel (bukan ditulis di kode)
+const CHIBI_MASCOT_URL = process.env.CHIBI_MASCOT_URL || 'https://files.catbox.moe/yj7q62.png';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'alfatharraby5@gmail.com';
 const ALLOWED_SUBJECTS = ['Saran dan kritik', 'Request untuk masukan lagu/foto'];
 
 function esc(s) {
@@ -36,7 +36,7 @@ function runSingleFile(req, res) {
   return new Promise((resolve, reject) => {
     upload.single('media')(req, res, err => {
       if (err) {
-        if (err.code === 'LIMIT_FILE_SIZE') return reject(new Error('Ukuran foto/media maksimal 5 MB'));
+        if (err.code === 'LIMIT_FILE_SIZE') return reject(new Error('Ukuran foto/media maksimal 4 MB'));
         return reject(new Error(err.message || 'Gagal membaca file media'));
       }
       resolve();
@@ -90,47 +90,81 @@ async function sendEmail({ subject, pesan, pengirim, file }) {
       </div>
     </div>`;
 
-  const webhookUrl = String(process.env.WEBHOOK_MAIL_URL || WEBHOOK_MAIL_URL).trim();
-  const secret = String(process.env.WEBHOOK_MAIL_SECRET || WEBHOOK_MAIL_SECRET);
-  const senderName = String(process.env.WEBHOOK_SENDER_NAME || WEBHOOK_SENDER_NAME);
+  const webhookUrl = String(process.env.WEBHOOK_MAIL_URL || '').trim();
+  const secret = String(process.env.WEBHOOK_MAIL_SECRET || '');
+  const senderName = String(process.env.WEBHOOK_SENDER_NAME || 'Web Kelas');
+  const smtpUser = process.env.EMAIL_USER || process.env.GMAIL_USER;
+  const smtpPass = process.env.EMAIL_PASS || process.env.GMAIL_APP_PASSWORD;
 
-  const payload = {
-    secret,
-    token: secret,
-    key: secret,
-    to: ADMIN_EMAIL,
-    email: ADMIN_EMAIL,
-    subject: `[Kotak Saran] ${subject}`,
-    html: htmlBody,
-    text: textBody,
-    senderName,
-    chibiUrl: CHIBI_MASCOT_URL,
-    chibi_url: CHIBI_MASCOT_URL,
-    avatarUrl: CHIBI_MASCOT_URL,
-    attachment: attachmentMeta
-  };
+  if (!webhookUrl && !(smtpUser && smtpPass)) {
+    throw new Error('Email server belum diatur: isi WEBHOOK_MAIL_URL & WEBHOOK_MAIL_SECRET (atau EMAIL_USER & EMAIL_PASS) di Environment Variables Vercel');
+  }
 
-  let resp;
-  try {
-    resp = await axios.post(webhookUrl, payload, {
-      timeout: 20000,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(secret ? { 'x-webhook-secret': secret, Authorization: `Bearer ${secret}` } : {})
+  // 1) Webhook Google Apps Script (sama seperti kotopup)
+  if (webhookUrl) {
+    const payload = {
+      secret, token: secret, key: secret,
+      to: ADMIN_EMAIL, email: ADMIN_EMAIL,
+      subject: `[Kotak Saran] ${subject}`,
+      html: htmlBody, text: textBody, senderName,
+      chibiUrl: CHIBI_MASCOT_URL, chibi_url: CHIBI_MASCOT_URL, avatarUrl: CHIBI_MASCOT_URL,
+      attachment: attachmentMeta
+    };
+    try {
+      const resp = await axios.post(webhookUrl, payload, {
+        timeout: 20000,
+        maxBodyLength: Infinity,
+        maxContentLength: Infinity,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(secret ? { 'x-webhook-secret': secret, Authorization: `Bearer ${secret}` } : {})
+        }
+      });
+      if (resp && resp.data && typeof resp.data === 'object' && resp.data.success === false) {
+        throw new Error(resp.data.message || resp.data.error || 'Webhook mengembalikan success:false');
       }
-    });
-  } catch (axErr) {
-    const status = axErr?.response?.status;
-    const rawData = axErr?.response?.data;
-    const detail = typeof rawData === 'string'
-      ? rawData.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180)
-      : (rawData?.message || rawData?.error || axErr?.message || 'Gagal menghubungi webhook');
-    throw new Error(status ? `Webhook HTTP ${status}: ${detail}` : `Webhook error: ${detail}`);
+      return;
+    } catch (axErr) {
+      // kalau SMTP tersedia, coba lewat SMTP sebagai cadangan
+      if (!(smtpUser && smtpPass)) throw new Error(friendlyMailError(axErr));
+      console.error('Webhook gagal, mencoba SMTP:', axErr?.message || axErr);
+    }
   }
 
-  if (resp && resp.data && typeof resp.data === 'object' && resp.data.success === false) {
-    throw new Error(resp.data.message || resp.data.error || 'Webhook mengembalikan success:false');
+  // 2) Cadangan: SMTP Gmail (App Password)
+  try {
+    const transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com', port: 587, secure: false, requireTLS: true,
+      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
+      auth: { user: smtpUser, pass: smtpPass }
+    });
+    await transporter.sendMail({
+      from: `"${senderName}" <${smtpUser}>`,
+      to: ADMIN_EMAIL,
+      subject: `[Kotak Saran] ${subject}`,
+      html: htmlBody,
+      text: textBody,
+      attachments: file ? [{ filename: file.originalname || 'lampiran', content: file.buffer, contentType: file.mimetype }] : []
+    });
+  } catch (smtpErr) {
+    throw new Error(friendlyMailError(smtpErr));
   }
+}
+
+function friendlyMailError(err) {
+  const code = err && err.code;
+  const status = err && err.response && err.response.status;
+  const text = (err && err.message) || '';
+  if (status === 401 || status === 403 || /secret|unauthorized|forbidden/i.test(text)) {
+    return 'Webhook ditolak: cek WEBHOOK_MAIL_SECRET atau izin deploy Apps Script (Who has access: Anyone)';
+  }
+  if (code === 'EAUTH' || /Invalid login|Username and Password|535/i.test(text)) {
+    return 'Login Gmail ditolak: cek EMAIL_USER dan EMAIL_PASS (App Password)';
+  }
+  if (['ETIMEDOUT', 'ECONNABORTED', 'ESOCKET', 'ECONNECTION', 'ECONNREFUSED', 'ENOTFOUND'].includes(code)) {
+    return 'Gagal terhubung ke server email/webhook, coba lagi sebentar lagi';
+  }
+  return 'Gagal mengirim email: ' + (status ? 'HTTP ' + status : (code || text || 'error tidak diketahui'));
 }
 
 module.exports = async (req, res) => {
@@ -156,3 +190,6 @@ module.exports = async (req, res) => {
     return res.status(400).json({ error: e?.message || 'Gagal mengirim pesan ke Gmail admin' });
   }
 };
+
+// Wajib: matikan body parser bawaan Vercel supaya multer bisa membaca multipart/form-data
+module.exports.config = { api: { bodyParser: false } };
