@@ -9,6 +9,7 @@ async function getData(){const r=await fetch('/api/data');const j=await r.json()
 // Playlist musik (taruh file audio di /assets/music/ atau pakai URL audio langsung)
 const PLAYLIST=[
  {title:'Malu Malu',artist:'Dia,Indahkus,Dewangga ',src:'/assets/music/lagu1.mp3'},
+ {title:'Remaja',artist:'Hivi',src:'/assets/music/lagu3.mp3'},
  {title:'Bukan Superstar',artist:'Project Pop',src:'/assets/music/lagu2.mp3'}
 ];
 
